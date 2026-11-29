@@ -50,6 +50,13 @@
     };
   };
 
+  # GNOME starts its own ibus-daemon while fcitx5 is down, and ibus then owns
+  # org.freedesktop.IBus, which starves fcitx5's IBus frontend and breaks mozc.
+  # Drop ibus on every fcitx5 start so fcitx5 always claims the name.
+  systemd.user.services.fcitx5-daemon.Service.ExecStartPre = [
+    "-${pkgs.procps}/bin/pkill -x ibus-daemon"
+  ];
+
   gtk.enable = true;
 
   programs.gnome-terminal.enable = true;
