@@ -18,7 +18,16 @@ candidate_refs() {
     --format='%(refname:short)' refs/heads refs/remotes/origin 2>/dev/null || true
 }
 
-# The candidate with the fewest commits between its merge base and HEAD. Ancestors of HEAD win over diverged branches, so a base that has moved on does not beat the real one.
+# Whether the ref is one of HEAD's first-parent ancestors, i.e. HEAD grew from it. A branch merged in through a second parent is an ancestor too, but not a base.
+on_first_parent_chain() {
+  local n at tip
+  n="$(git rev-list --first-parent --count "$1..HEAD" 2>/dev/null)" || return 1
+  at="$(git rev-parse --verify --quiet "HEAD~${n}^{commit}" 2>/dev/null)" || return 1
+  tip="$(git rev-parse --verify --quiet "$1^{commit}" 2>/dev/null)" || return 1
+  [ "${at}" = "${tip}" ]
+}
+
+# The candidate with the fewest commits between its merge base and HEAD. First-parent ancestors of HEAD win over other branches, so a base that has moved on does not beat the real one.
 detect_base() {
   local current cand ahead rank best_base="" best_rank="" best_ahead=""
 
@@ -35,7 +44,7 @@ detect_base() {
     ahead="$(git rev-list --count "${cand}..HEAD" 2>/dev/null || echo 0)"
     [ "${ahead}" -gt 0 ] || continue
 
-    if git merge-base --is-ancestor "${cand}" HEAD 2>/dev/null; then
+    if git merge-base --is-ancestor "${cand}" HEAD 2>/dev/null && on_first_parent_chain "${cand}"; then
       rank=0
     else
       rank=1
