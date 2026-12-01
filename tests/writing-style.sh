@@ -28,6 +28,11 @@ expect_deny "added JSON patch line" "$(patch json '*** Add File: c.json\n+{\"a\"
 
 expect_deny "JSON Write" "$(tool jw Write '{"file_path":"/x/ja.json","content":"{\"4397\":\"判断は安全側に倒す。\"}"}')"
 expect_deny "JSON Edit fragment" "$(tool je Edit '{"file_path":"/x/ja.json","old_string":"x","new_string":"  \"b\": \"判断は安全側に倒す。\","}')"
+bullet_deny() { total=$((total + 1)); local out; out=$(run "$2"); [[ "$out" == *記号の箇条書き* ]] || { echo "  x $1 not denied: $out"; fail=1; }; }
+bullet_deny "pseudo bullets in Markdown" "$(tool bmd Write '{"file_path":"/x/a.md","content":"・項目1\n・項目2"}')"
+bullet_deny "pseudo bullets in a patch" "$(patch bpatch '*** Add File: a.md\n+• item\n+• item')"
+expect_pass "pseudo bullets in plain text" "$(tool btxt Write '{"file_path":"/x/a.txt","content":"・項目1\n・項目2"}')"
+expect_pass "pseudo bullets in JSON" "$(tool bjson Write '{"file_path":"/x/a.json","content":"{\"a\":\"・項目\"}"}')"
 expect_pass "JSON Write without Japanese" "$(tool jp Write '{"file_path":"/x/package.json","content":"{\"name\":\"to fall back\"}"}')"
 
 # The shape that once posted unchecked: jq builds the body from a staged file and pipes it to gh.

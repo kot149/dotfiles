@@ -22,13 +22,15 @@ import path from "node:path";
 import rule from "./textlint-rules/textlint-rule-ja-ai-phrasing.js";
 import parallelListRule from "./textlint-rules/textlint-rule-ja-parallel-list.js";
 import italicRule from "./textlint-rules/textlint-rule-no-italic.js";
+import pseudoBulletRule from "./textlint-rules/textlint-rule-no-pseudo-bullet.js";
 
 // Codex edits files by emitting a patch document instead of Claude's Write / Edit calls. Prose lives in the added lines, one "+ text" line per line under a *** Add File / *** Update File header; removed "- text" lines never land, so they are not checked.
 const PATCH_FILE = /^\*{3} (?:Add|Update) File: (.+)$/;
 // A renamed file is judged by its destination path.
 const PATCH_MOVE = /^\*{3} Move to: (.+)$/;
 
-const PROSE_SUFFIXES = [".md", ".markdown", ".mdx", ".txt"];
+const MARKDOWN_SUFFIXES = [".md", ".markdown", ".mdx"];
+const TEXT_SUFFIX = ".txt";
 // A JSON file is often a body staged for `gh api --input`, so its string values are prose.
 const JSON_SUFFIX = ".json";
 // A JSON string literal, for a fragment such as an Edit's new_string that does not parse alone.
@@ -314,12 +316,17 @@ function jsonProse(text) {
   return strings.filter((s) => JAPANESE.test(s));
 }
 
-/** The prose a write to filePath carries, or nothing when the file is not prose. */
-function fileProse(filePath, text) {
+/**
+ * The targets a write to filePath carries, or nothing when the file is not prose. Plain text and JSON strings are not rendered as Markdown, so `plain` exempts them from the Markdown-only rules.
+ */
+function fileTargets(filePath, text) {
   const lower = filePath.toLowerCase();
   if (!text) return [];
-  if (PROSE_SUFFIXES.some((suffix) => lower.endsWith(suffix))) return [text];
-  if (lower.endsWith(JSON_SUFFIX)) return jsonProse(text);
+  if (MARKDOWN_SUFFIXES.some((suffix) => lower.endsWith(suffix))) return [{ text, ext: ".md" }];
+  if (lower.endsWith(TEXT_SUFFIX)) return [{ text, ext: ".md", plain: true }];
+  if (lower.endsWith(JSON_SUFFIX)) {
+    return jsonProse(text).map((s) => ({ text: s, ext: ".md", plain: true }));
+  }
   return [];
 }
 
@@ -343,7 +350,7 @@ function targetTexts(toolName, toolInput, cwd) {
 
   if (toolName === "Write" || toolName === "Edit") {
     const text = toolInput.content || toolInput.new_string || "";
-    return scan(asMarkdown(fileProse(toolInput.file_path ?? "", text)));
+    return scan(fileTargets(toolInput.file_path ?? "", text));
   }
 
   if (MCP_ATLASSIAN.test(toolName) && MCP_WRITE_OP.test(toolName)) {
@@ -355,7 +362,7 @@ function targetTexts(toolName, toolInput, cwd) {
     let currentFile = null;
     let currentText = "";
     const flush = () => {
-      targets.push(...asMarkdown(fileProse(currentFile ?? "", currentText)));
+      targets.push(...fileTargets(currentFile ?? "", currentText));
       currentFile = null;
       currentText = "";
     };
@@ -384,7 +391,7 @@ function targetTexts(toolName, toolInput, cwd) {
 
 const kernel = new TextlintKernel();
 
-const lintOptions = (ext) => ({
+const lintOptions = (ext, plain) => ({
   ext,
   plugins: [
     { pluginId: "markdown", plugin: markdownPlugin.default ?? markdownPlugin },
@@ -394,15 +401,16 @@ const lintOptions = (ext) => ({
     { ruleId: "ja-ai-phrasing", rule: rule.linter, options: true },
     { ruleId: "no-italic", rule: italicRule.linter, options: true },
     { ruleId: "ja-parallel-list", rule: parallelListRule.linter, options: true },
+    ...(plain ? [] : [{ ruleId: "no-pseudo-bullet", rule: pseudoBulletRule.linter, options: true }]),
   ],
 });
 
 async function findIssues(targets) {
   const findings = [];
   const seen = new Set();
-  for (const { text, ext } of targets) {
+  for (const { text, ext, plain } of targets) {
     const lines = text.split("\n");
-    const { messages } = await kernel.lintText(text, lintOptions(ext));
+    const { messages } = await kernel.lintText(text, lintOptions(ext, plain));
     for (const message of messages) {
       const source = (lines[message.line - 1] ?? "").trim();
       const line = source.length > LINE_EXCERPT ? `${source.slice(0, LINE_EXCERPT)}…` : source;

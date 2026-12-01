@@ -147,7 +147,7 @@ Every hook registration is one `[[agent_hooks]]` entry in `.chezmoidata/agent-ho
 
 A hook registered for both agents has its body in `.chezmoitemplates/agents/` and a one-line `{{ include ... }}` wrapper in `dot_claude/hooks/` and `dot_codex/hooks/`, so there is a single implementation per script. A Claude Code only hook (`rewrite-git-c.sh`, `remind-stop-background.sh`, `check-japanese-reply.sh`, `check-unverified-reply.py`, `check-reply-format.js`, `keep-cache-warm.sh`) is a plain file in `dot_claude/hooks/`. These support files are shared the same way but not registered:
 
-- `textlint-rules/` (the textlint rules `check-writing-style.js` imports: `textlint-rule-ja-ai-phrasing.js`, `textlint-rule-no-italic.js` and `textlint-rule-ja-parallel-list.js`; `check-reply-format.js` applies the last two to the final reply) → `~/.claude/hooks/textlint-rules/` and `~/.codex/hooks/textlint-rules/`
+- `textlint-rules/` (the textlint rules `check-writing-style.js` imports: `textlint-rule-ja-ai-phrasing.js`, `textlint-rule-no-italic.js`, `textlint-rule-ja-parallel-list.js` and `textlint-rule-no-pseudo-bullet.js`, the last skipped for `.txt` and JSON writes; `check-reply-format.js` applies the italic and parallel-list rules to the final reply) → `~/.claude/hooks/textlint-rules/` and `~/.codex/hooks/textlint-rules/`
 - `python-runner.sh` (resolves the interpreter for the inline Python parsers: `uv run --script` with `UV_PYTHON_DOWNLOADS=never`, then `python3`, then `python`; with none, it exits 0 so the hook passes the command through; `source`d by the bash hooks) → `~/.claude/hooks/` and `~/.codex/hooks/`
 
 Both registrations are rendered from `.chezmoidata/agent-hooks.toml` by `.chezmoitemplates/agents/hooks.tmpl`, which `.chezmoitemplates/claude/settings.json.tmpl` and `.chezmoitemplates/codex/hooks.json.tmpl` call. Agent-specific details:
@@ -164,6 +164,7 @@ Other tools (e.g. Orca IDE) also write hooks and settings into these files, so t
 bun run tests/textlint-rule-ja-ai-phrasing.js   # the phrasing rule behind check-writing-style.js
 bun run tests/textlint-rule-no-italic.js   # the italic rule behind check-writing-style.js and check-reply-format.js
 bun run tests/textlint-rule-ja-parallel-list.js   # the parallel-list rule behind check-writing-style.js and check-reply-format.js
+bun run tests/textlint-rule-no-pseudo-bullet.js   # the pseudo-bullet rule behind check-writing-style.js
 bash tests/writing-style.sh   # apply_patch parsing, JSON writes and gh --input - bodies in check-writing-style.js
 bun run tests/opencode-guards.js   # opencode tool mapping and rtk prefix handling in guards.ts
 uv run --no-python-downloads --script tests/hooks.py   # check-force-push.sh, check-github-api-write.sh, rewrite-git-c.sh, check-japanese-reply.sh, check-unverified-reply.py and check-reply-format.js
