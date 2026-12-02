@@ -133,7 +133,7 @@ agents = ["claude", "agents"]
 # Claude Code gets these from the enabled cloudflare@cloudflare plugin, so only the shared store (read by Codex, which has no Claude Code plugin mechanism) needs them materialized.
 [[agent_skills]]
 repo = "cloudflare/skills"
-rev = "ff191de7d903788eceaf516a514ae7d3b56b924a"
+rev = "42a677cd3f0f328da03c1ccd5e00254120028543"
 prefix = "skills"
 names = [
   "agents-sdk",
