@@ -50,7 +50,7 @@ agents = ["claude", "agents"]
 # Needs the `agent-desktop` CLI on PATH.
 [[agent_skills]]
 repo = "vercel-labs/agent-desktop"
-rev = "e8934a5e95e1d212c74ead95cd3e4701c04eca31"
+rev = "3f4e8f8b438afd12dc7b64bc4786cb16983a3265"
 prefix = "skills"
 names = ["agent-desktop", "agent-desktop-linux", "agent-desktop-macos", "agent-desktop-windows"]
 agents = ["claude", "agents"]
@@ -86,7 +86,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
+rev = "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
 prefix = "skills/productivity"
 names = ["grilling"]
 agents = ["claude", "agents"]
@@ -94,7 +94,7 @@ agents = ["claude", "agents"]
 # grill-with-docs は grilling と domain-modeling を呼び出すだけのスキルなので、domain-modeling も併せて入れる。
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
+rev = "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
 prefix = "skills/engineering"
 names = ["grill-with-docs", "domain-modeling"]
 agents = ["claude", "agents"]
@@ -125,7 +125,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "nanaism/yomiyasu"
-rev = "ddf365b5d5b36a7aa4ffab798dce1b694dbb1afd"
+rev = "3979c750b5e1fe9892bd47bb354f0fb51d534ff2"
 prefix = "skills"
 names = ["yomiyasu"]
 agents = ["claude", "agents"]
@@ -133,7 +133,7 @@ agents = ["claude", "agents"]
 # Claude Code gets these from the enabled cloudflare@cloudflare plugin, so only the shared store (read by Codex, which has no Claude Code plugin mechanism) needs them materialized.
 [[agent_skills]]
 repo = "cloudflare/skills"
-rev = "cbf893b954222276bf1af57e5f23379231e0efb9"
+rev = "ff191de7d903788eceaf516a514ae7d3b56b924a"
 prefix = "skills"
 names = [
   "agents-sdk",
@@ -160,7 +160,7 @@ agents = ["claude", "agents"]
 # Orca ADE (https://www.onorca.dev). Orca scans ~/.claude/skills, ~/.agents/skills and ~/.codex/skills itself, so the two stores above are enough. `jira-tickets` / `linear-tickets` are the legacy names of `orca-jira` / `orca-linear` and ship only to let existing installs converge, so they stay out; a fresh install is not one of them. The `orca-emulator*` skills drive a mobile device/simulator and are left out too.
 [[agent_skills]]
 repo = "stablyai/orca"
-rev = "b7fd7caa357a170f9fac6a49923f3b9ecf5ed0ea"
+rev = "af07c54e59a26de2522bb77fea500a186727a36c"
 prefix = "skills"
 names = [
   "orca-cli",
@@ -175,7 +175,7 @@ agents = ["claude", "agents"]
 # SKILL.md sits at the repo root, so there is no per-skill subdirectory.
 [[agent_skills]]
 repo = "kajisho5/ffmpeg-skill"
-rev = "2d5abe18aa211786783a1688da26e36931cd08f0"
+rev = "e710a9a822c13cba25374fc2529f2322eeab501b"
 prefix = ""
 names = ["ffmpeg-skill"]
 agents = ["claude", "agents"]
