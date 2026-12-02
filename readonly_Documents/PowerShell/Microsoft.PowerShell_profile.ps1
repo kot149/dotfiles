@@ -336,6 +336,37 @@ function push {
 # Dotfiles maintenance tasks (justfile at the chezmoi source root)
 function dots { just --justfile "$HOME\.local\share\chezmoi\justfile" @args }
 
+# Open monacodiff in an Orca browser tab and close this terminal tab. The server stops when the browser tab is closed.
+function orca-monacodiff {
+    $out = New-TemporaryFile
+    $err = New-TemporaryFile
+    # Hidden gives monacodiff its own console, so it survives closing this terminal tab.
+    $proc = Start-Process monacodiff -ArgumentList (@('--no-open') + $args) -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden -PassThru
+    $url = $null
+    while (-not $url) {
+        $m = Select-String -Path $out, $err -Pattern 'http://127\.0\.0\.1:[0-9]*/' | Select-Object -First 1
+        if ($m) { $url = $m.Matches[0].Value; break }
+        if ($proc.HasExited) {
+            Get-Content $out, $err
+            Remove-Item $out, $err -ErrorAction SilentlyContinue
+            return
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    $page = (orca tab create --url $url --json | ConvertFrom-Json).result.browserPageId
+    orca tab switch --page $page --focus | Out-Null
+    # bun's .exe shim runs bun as a child process, so kill the whole tree.
+    $watch = @"
+while ((orca tab list --json | Out-String) -like '*$page*') { Start-Sleep 2 }
+taskkill /T /F /PID $($proc.Id) | Out-Null
+Start-Sleep 1
+Remove-Item '$out', '$err' -ErrorAction SilentlyContinue
+"@
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($watch))
+    Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', $enc -WindowStyle Hidden
+    orca terminal close --terminal $env:ORCA_TERMINAL_HANDLE --tab | Out-Null
+}
+
 function sonnet { claude --model claude-sonnet-5-5 @args }
 function opus { claude --model 'claude-opus-5-5[1m]' @args }
 function fable { claude --model claude-fable-5-2 @args }
