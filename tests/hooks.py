@@ -187,6 +187,38 @@ REWRITE_CASES: list[tuple[str, None | str]] = [
     ("git -C 'unterminated status", None),
 ]
 
+# (command, push output, expected dry-run line with <repo> for the test repo): None means no watch.
+WATCH_CASES: list[tuple[str, str, None | str]] = [
+    ("git push", "", "ci <repo>"),
+    ("git push -u origin feat", "", "ci <repo>"),
+    ("rtk git push", "", "ci <repo>"),
+    ("git add . && git commit -m x && git push", "", "ci <repo>"),
+    ("cd sub && git push", "", "ci <repo>/sub"),
+    ("(cd <repo>/sub && rtk git push)", "", "ci <repo>/sub"),
+    ("cd /nonexistent && git push", "", None),
+    ("git push --dry-run", "", None),
+    ("git push origin --delete feat", "", None),
+    ("git push origin :feat", "", None),
+    ("git push --tags", "", None),
+    ("git push", "Everything up-to-date", None),
+    ("echo 'git push'", "", None),
+    ("git pushx", "", None),
+    ("gh api repos/o/r/pulls/12/comments/345/replies -f body=done", "", "review 12 o/r <repo>"),
+    ("gh api repos/{owner}/{repo}/pulls/12/comments/345/replies -f body=done", "", "review 12 - <repo>"),
+    ("gh api repos/o/r/issues/7/comments -f body=thanks", "", "review 7 o/r <repo>"),
+    ("gh api 'repos/o/r/pulls/7/requested_reviewers' --method POST -f 'reviewers[]=a'", "", "review 7 o/r <repo>"),
+    ("gh api repos/o/r/pulls/7/comments --paginate", "", None),
+    ("gh api repos/o/r/issues/7/comments -X GET -f per_page=100", "", None),
+    ("gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {}) { comment { id } } }'", "", "review - - <repo>"),
+    ("gh api graphql -f query='mutation { resolveReviewThread(input: {}) { thread { id } } }'", "", None),
+    ("gh pr comment 9 --body 'fixed in 3 places'", "", "review 9 - <repo>"),
+    ("gh pr comment https://github.com/o/r/pull/9 -b ok", "", "review 9 - <repo>"),
+    ("gh pr comment --body ok -R o/r", "", "review - o/r <repo>"),
+    ("gh pr edit 9 --add-reviewer alice", "", "review 9 - <repo>"),
+    ("gh pr edit 9 --title x", "", None),
+    ("gh pr view 9", "", None),
+]
+
 ENGLISH_REPLY = (
     "I've updated the section in the README. Checking the file after the update, "
     "the TODO line is gone and the new steps are there."
@@ -353,6 +385,35 @@ with tempfile.TemporaryDirectory() as tmp:
             check(label, False, f"exit status {status}, stderr: {stderr.strip()!r}")
             continue
         check(label, actual == expected, f"expected: {expected!r}\n      actual:   {actual!r}")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    repo = Path(tmp).resolve()
+    (repo / "sub").mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", "git@github.com:o/r.git"], check=True)
+    watch = ROOT / "dot_claude" / "hooks" / "executable_watch-github.sh"
+    for command, output, expected in WATCH_CASES:
+        label = f"watch-github: {command}"
+        payload = {
+            "tool_name": "Bash",
+            "cwd": str(repo),
+            "session_id": "test-session",
+            "tool_input": {"command": command.replace("<repo>", str(repo))},
+            "tool_response": {"stdout": output, "stderr": ""},
+        }
+        result = subprocess.run(
+            [BASH, str(watch)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={**os.environ, "WATCH_GITHUB_DRY_RUN": "1"},
+        )
+        want = None if expected is None else expected.replace("<repo>", str(repo))
+        actual = result.stdout.strip() or None
+        ok = result.returncode == 0 and not result.stderr and actual == want
+        check(label, ok, f"expected: {want!r}\n      actual:   {actual!r}, stderr: {result.stderr.strip()!r}")
 
 
 def stop_hook(hook_dir: Path, hook: str, prompt: str, reply: str, active: bool = False) -> tuple[int, str, bool]:

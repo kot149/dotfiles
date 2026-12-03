@@ -77,6 +77,20 @@ runner = "bash"
 claude = { event = "PostToolUse", matcher = "Agent|Bash|Monitor|ScheduleWakeup|CronCreate" }
 
 [[agent_hooks]]
+name = "watch-github-notice"
+file = "watch-github.sh"
+runner = "bash"
+args = "notice"
+claude = { event = "PostToolUse", matcher = "Bash" }
+
+# The timeout covers the script's longest watch (WATCH_GITHUB_REVIEW_TIMEOUT plus settling); asyncRewake hooks still enforce it.
+[[agent_hooks]]
+name = "watch-github"
+file = "watch-github.sh"
+runner = "bash"
+claude = { event = "PostToolUse", matcher = "Bash", asyncRewake = true, timeout = 15000 }
+
+[[agent_hooks]]
 name = "check-japanese-reply"
 file = "check-japanese-reply.sh"
 runner = "bash"
