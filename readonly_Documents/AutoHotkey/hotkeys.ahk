@@ -82,6 +82,9 @@ NumLock::Send("{VKF3}")
 ; ** Zenkaku / Hankaku
 ; -------------------------------------------------
 #Include lib\IMEv2\IMEv2.ahk
+$vk16::IME_SET(1) ; LANG1
+$vk1A::IME_SET(0) ; LANG2
+
 capslock_timestamp := -1
 vkf0:: ; CapsLock on JIS keyboards
 vkf3:: ; Hankaku/Zenkaku
