@@ -340,13 +340,21 @@ function dots { just --justfile "$HOME\.local\share\chezmoi\justfile" @args }
 function orca-monacodiff {
     $out = New-TemporaryFile
     $err = New-TemporaryFile
-    # Hidden gives monacodiff its own console, so it survives closing this terminal tab.
-    $proc = Start-Process monacodiff -ArgumentList (@('--no-open') + $args) -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden -PassThru
+    # Closing the tab kills this shell's process tree, so start the server and watcher through WMI, outside that tree.
+    $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+    $spawn = {
+        param($cmd)
+        (Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = $cmd; CurrentDirectory = $PWD.ProviderPath; ProcessStartupInformation = $startup
+        }).ProcessId
+    }
+    $argv = ((@('--no-open') + $args) | ForEach-Object { "`"$_`"" }) -join ' '
+    $procId = & $spawn "cmd /c monacodiff $argv > `"$out`" 2> `"$err`""
     $url = $null
     while (-not $url) {
         $m = Select-String -Path $out, $err -Pattern 'http://127\.0\.0\.1:[0-9]*/' | Select-Object -First 1
         if ($m) { $url = $m.Matches[0].Value; break }
-        if ($proc.HasExited) {
+        if (-not (Get-Process -Id $procId -ErrorAction Ignore)) {
             Get-Content $out, $err
             Remove-Item $out, $err -ErrorAction SilentlyContinue
             return
@@ -355,15 +363,16 @@ function orca-monacodiff {
     }
     $page = (orca tab create --url $url --json | ConvertFrom-Json).result.browserPageId
     orca tab switch --page $page --focus | Out-Null
-    # bun's .exe shim runs bun as a child process, so kill the whole tree.
+    # The WMI process gets the registry PATH, which lacks orca. cmd and bun's .exe shim each run a child process, so kill the whole tree.
+    $orca = (Get-Command orca -CommandType Application | Select-Object -First 1).Source
     $watch = @"
-while ((orca tab list --json | Out-String) -like '*$page*') { Start-Sleep 2 }
-taskkill /T /F /PID $($proc.Id) | Out-Null
+while ((& '$orca' tab list --json | Out-String) -like '*$page*') { Start-Sleep 2 }
+taskkill /T /F /PID $procId | Out-Null
 Start-Sleep 1
 Remove-Item '$out', '$err' -ErrorAction SilentlyContinue
 "@
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($watch))
-    Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', $enc -WindowStyle Hidden
+    & $spawn "pwsh -NoProfile -EncodedCommand $enc" | Out-Null
     orca terminal close --terminal $env:ORCA_TERMINAL_HANDLE --tab | Out-Null
 }
 
