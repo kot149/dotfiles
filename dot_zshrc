@@ -304,6 +304,8 @@ tuicr() {
 
 # monacodiff を Orca のブラウザタブで開き、このターミナルタブを閉じる。ブラウザタブを閉じるとサーバーも止まる。
 orca-monacodiff() {
+  # WSL の Orca は CLI を orca-ide という名前で提供し、その名前を ORCA_CLI_COMMAND に入れる。
+  local o=${ORCA_CLI_COMMAND:-orca}
   (
     l=$(mktemp)
     monacodiff --no-open "$@" >$l 2>&1 &|
@@ -312,10 +314,10 @@ orca-monacodiff() {
       kill -0 $p 2>/dev/null || { cat $l; rm -f $l; exit 1; }
       sleep 0.1
     done
-    g=$(orca tab create --url $u --json | jq -r .result.browserPageId)
-    orca tab switch --page $g --focus >/dev/null
-    { while [[ $(orca tab list --json) == *$g* ]]; do sleep 2; done; kill $p; rm -f $l; } >/dev/null 2>&1 &|
-  ) && orca terminal close --terminal $ORCA_TERMINAL_HANDLE --tab >/dev/null
+    g=$($o tab create --url $u --json | jq -r .result.browserPageId)
+    $o tab switch --page $g --focus >/dev/null
+    { while [[ $($o tab list --json) == *$g* ]]; do sleep 2; done; kill $p; rm -f $l; } >/dev/null 2>&1 &|
+  ) && $o terminal close --terminal $ORCA_TERMINAL_HANDLE --tab >/dev/null
 }
 
 alias claude-commit='claude --model claude-sonnet-5-5 "/commit"'
