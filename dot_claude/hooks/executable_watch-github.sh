@@ -37,6 +37,9 @@ RE_API_PATH="(issues|pulls)/([0-9]+)/(comments|requested_reviewers)([[:space:]?$
 RE_PR_CMD="${START}gh[[:space:]]+pr[[:space:]]+(comment|edit)(([[:space:]]${SEGMENT})?)"
 RE_ARROW='([^[:space:]]+)[[:space:]]+->[[:space:]]+([^[:space:]]+)'
 
+# Absolute paths include Windows drive paths such as C:\x or C:/x.
+absolute() { [[ "$1" == /* || "$1" =~ ^[A-Za-z]:[\\/] ]]; }
+
 KIND=""
 DIR=$CWD
 PR=""
@@ -48,13 +51,13 @@ if [[ "$COMMAND" =~ $RE_CD ]]; then
     d=${d#["$SQ$DQ"]}
     d=${d%["$SQ$DQ"]}
     [[ "$d" == \~ || "$d" == \~/* ]] && d="$HOME${d#\~}"
-    [[ "$d" == /* ]] || d="$CWD/$d"
+    absolute "$d" || d="$CWD/$d"
     DIR=$d
 fi
 
 if [[ "$COMMAND" =~ $RE_PUSH ]]; then
     args=" ${BASH_REMATCH[6]} "
-    [[ -n "${BASH_REMATCH[5]}" ]] && { DIR=${BASH_REMATCH[5]}; [[ "$DIR" == /* ]] || DIR="$CWD/$DIR"; }
+    [[ -n "${BASH_REMATCH[5]}" ]] && { DIR=${BASH_REMATCH[5]}; absolute "$DIR" || DIR="$CWD/$DIR"; }
     if [[ ! "$args" =~ [[:space:]](-n|--dry-run|-d|--delete|--tags|--mirror)[[:space:]] && ! "$args" =~ [[:space:]]:[^[:space:]] && "$OUTPUT" != *"Everything up-to-date"* ]] \
         && git -C "$DIR" remote -v 2>/dev/null | grep -qi github; then
         KIND=ci
