@@ -50,7 +50,7 @@ agents = ["claude", "agents"]
 # Needs the `agent-desktop` CLI on PATH.
 [[agent_skills]]
 repo = "vercel-labs/agent-desktop"
-rev = "3f4e8f8b438afd12dc7b64bc4786cb16983a3265"
+rev = "0cb38a8aa9f52837420cd891da51698d7fea81e4"
 prefix = "skills"
 names = ["agent-desktop", "agent-desktop-linux", "agent-desktop-macos", "agent-desktop-windows"]
 agents = ["claude", "agents"]
@@ -86,7 +86,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+rev = "f72828b1963140a33111a18bb3c4c64ebac305bc"
 prefix = "skills/productivity"
 names = ["grilling"]
 agents = ["claude", "agents"]
@@ -94,7 +94,7 @@ agents = ["claude", "agents"]
 # grill-with-docs は grilling と domain-modeling を呼び出すだけのスキルなので、domain-modeling も併せて入れる。
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+rev = "f72828b1963140a33111a18bb3c4c64ebac305bc"
 prefix = "skills/engineering"
 names = ["grill-with-docs", "domain-modeling"]
 agents = ["claude", "agents"]
@@ -133,7 +133,7 @@ agents = ["claude", "agents"]
 # Claude Code gets these from the enabled cloudflare@cloudflare plugin, so only the shared store (read by Codex, which has no Claude Code plugin mechanism) needs them materialized.
 [[agent_skills]]
 repo = "cloudflare/skills"
-rev = "42a677cd3f0f328da03c1ccd5e00254120028543"
+rev = "47dfc2ce969bf62acf8bc231198ade4bb02712e0"
 prefix = "skills"
 names = [
   "agents-sdk",
@@ -175,7 +175,7 @@ agents = ["claude", "agents"]
 # SKILL.md sits at the repo root, so there is no per-skill subdirectory.
 [[agent_skills]]
 repo = "kajisho5/ffmpeg-skill"
-rev = "e710a9a822c13cba25374fc2529f2322eeab501b"
+rev = "7d7c17b031631308c8a0aaefbd5b3e3211b62930"
 prefix = ""
 names = ["ffmpeg-skill"]
 agents = ["claude", "agents"]
