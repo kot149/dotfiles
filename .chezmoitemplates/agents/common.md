@@ -13,6 +13,7 @@
 - Use `jq` or `yq` to parse JSON, YAML, TOML, XML, CSV or other structured data formats when needed.
 - When adding a package or changing a package version in manifests like `package.json`, `pyproject.toml`, or `Cargo.toml`, prefer running the package manager's command (e.g. `npm install`, `uv add`, `cargo add`) over editing the file directly. When initializing a project, use the `init` command or a `create-xxx-app` scaffolder instead of hand-creating files.
 - Do not install packages using system package managers (`brew`, `winget`, `apt`, `apt-get`, `dnf`, `yum`, `pacman`, `choco`, `scoop`, etc.) on your own. Always ask the user for confirmation before running such install commands. The user prefers Nix (`nix profile install`, Home Manager, etc.) over `apt`, `brew`, and other system package managers, so prioritize Nix-based approaches when suggesting how to install something.
+- Follow the package manager the project already declares. When there is a free choice, prefer Nix, `uv` for Python, and `bun` > `pnpm` >> `npm` for the npm family, unless the user specifies otherwise.
 
 ## Git
 
