@@ -236,5 +236,7 @@ Per-agent global instruction files live under each agent's config directory and 
 
 - `dot_claude/CLAUDE.md.tmpl` → `~/.claude/CLAUDE.md` (Claude Code, applies to *all* projects)
 - `dot_codex/AGENTS.md.tmpl` → `~/.codex/AGENTS.md` (Codex CLI, applies to *all* projects)
+- `dot_agents/AGENTS.md.tmpl` → `~/.agents/AGENTS.md`
+- `private_dot_config/opencode/AGENTS.md.tmpl` → `~/.config/opencode/AGENTS.md`
 
-Both start with `{{ include ".chezmoitemplates/agents/common.md" }}`, and the Claude one adds a "Claude Code specific" section. Put shared content in `.chezmoitemplates/agents/common.md` and edit the `.tmpl` wrappers only for agent-specific additions. These are chezmoi targets: after editing, run `chezmoi apply -v ~/.claude/CLAUDE.md` / `chezmoi apply -v ~/.codex/AGENTS.md`. Edit this file (`AGENTS.md`) for repo-specific guidance.
+All start with `{{ include ".chezmoitemplates/agents/common.md" }}`, and the Claude one adds a "Claude Code specific" section. omp reads `~/.agents/AGENTS.md`, so it needs no separate path. Claude Code, Codex CLI and opencode do not read that file, so each needs its own path above. Put shared content in `.chezmoitemplates/agents/common.md` and edit the `.tmpl` wrappers only for agent-specific additions. These are chezmoi targets: after editing, apply each affected target. Edit this file (`AGENTS.md`) for repo-specific guidance.
