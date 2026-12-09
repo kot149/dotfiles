@@ -1,0 +1,6 @@
+{
+  "name": "prompt-nav",
+  "version": "0.1.0",
+  "description": "Show one bar per sent prompt above the input; hover to preview, click to jump",
+  "types": "./types/index.d.ts"
+}
