@@ -1,0 +1,6 @@
+{
+  "name": "prompt-rewind",
+  "version": "0.1.0",
+  "description": "Make each sent prompt clickable to rewind or fork the conversation at that prompt",
+  "types": "./types/index.d.ts"
+}
