@@ -1,0 +1,6 @@
+{
+  "name": "collapse-diff",
+  "version": "0.1.0",
+  "description": "Collapse Edit/Write diffs into a one-line summary; click to show the diff",
+  "types": "./types/index.d.ts"
+}

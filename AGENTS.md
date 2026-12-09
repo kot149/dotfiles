@@ -232,6 +232,10 @@ Two things not managed here:
 - Skill directories in either store that this repo does not define are reported by `just skills-drift` (`scripts/check_agent_skills.py --home`), which scans `$HOME`; `just test` does not run it. `synced` is allowed in both stores by the script (`UNMANAGED_OK`), since it is Claude Code's own first-party skill set, which it installs and updates itself. Machine-local skills that are not checked in are listed in `~/.config/chezmoi/agent-skills-unmanaged.txt` (one name per line, `#` comments allowed; not managed by chezmoi).
 - The **`skills` CLI** (`npx skills add`, vercel-labs) installs into `~/.agents/skills` too, tracked in a per-machine `~/.agents/.skill-lock.json`, and symlinks the non-`.agents` agent directories (Claude Code) at it. Use it to *discover* skills, then transcribe the pick into `[[agent_skills]]`. Do not leave a skill installed that way: the copy is per-machine, invisible to `chezmoi status`, pinned by a separate lock file, and it writes to the same directory names this repo manages.
 
+## Claude Code mods
+
+Claude Code mods (plugins with a hooks module) live in `dot_claude/mods/<name>/` (→ `~/.claude/mods/<name>/`), and the `env` block of `.chezmoitemplates/claude/settings.json.tmpl` names each folder in `CLAUDE_CODE_PLUGIN_DIRS` (separated by the platform's path-list separator), so every session loads them from disk. `collapse-diff` folds Edit / Write diffs into a clickable one-line summary. `claude plugin test ~/.claude/mods/<name>` runs a mod's tests; the engine writes `.claude-plugin/types/` beside each mod on load, which chezmoi leaves unmanaged.
+
 ## User-level agent instructions
 
 Per-agent global instruction files live under each agent's config directory and are distinct from this repo-level `AGENTS.md`:
