@@ -1,0 +1,6 @@
+{
+  "name": "custom-user-message",
+  "version": "0.1.0",
+  "description": "Redraw each sent prompt as a themed card that opens Rewind, Fork and Copy actions",
+  "types": "./types/index.d.ts"
+}

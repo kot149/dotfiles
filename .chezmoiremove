@@ -35,6 +35,9 @@
 .claude/hooks/textlint-rules/textlint-rule-no-italic-heading.js
 .codex/hooks/textlint-rules/textlint-rule-no-italic-heading.js
 
+# prompt-rewind mod renamed to custom-user-message.
+.claude/mods/prompt-rewind
+
 # A path listed in .chezmoiignore.tmpl never reaches this list: ignoring it
 # drops it from the target state, so chezmoi neither creates nor removes it.
 # An OS-gated target left over from before the gate has to be deleted by hand.

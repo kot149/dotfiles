@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 const row = (uuid: string, kind: 'composer' | 'task-notification', text: string) =>
   ({
-    plugin: 'prompt-rewind',
+    plugin: 'custom-user-message',
     component: 'UserMessage',
     requestId: uuid,
     props: { text, origin: { kind }, isExpanded: true },
@@ -23,16 +23,16 @@ const BY_HANDLE = [
 
 test('only the person’s prompts in the terminal get the button', async $ => {
   const ui = await $.ui.mount({ ...row('u1', 'composer', 'hi'), surface: 'terminal' })
-  expect(await ui.find({ key: 'rewind:u1' })).toBeDefined()
+  expect(await ui.find({ key: 'open:u1' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'hi' })).toBeDefined()
   await ui.unmount()
 
   const note = await $.ui.mount({ ...row('n1', 'task-notification', 'done'), surface: 'terminal' })
-  expect(await note.find({ key: 'rewind:n1' })).toBeUndefined()
+  expect(await note.find({ key: 'open:n1' })).toBeUndefined()
   await note.unmount()
 
   const desktop = await $.ui.mount({ ...row('u1', 'composer', 'hi'), surface: 'desktop' })
-  expect(await desktop.find({ key: 'rewind:u1' })).toBeUndefined()
+  expect(await desktop.find({ key: 'open:u1' })).toBeUndefined()
   await desktop.unmount()
 })
 
@@ -92,7 +92,7 @@ for (const [answer, uuid, expected] of [
 
     const ui = await $.ui.mount({ ...row(uuid, 'composer', 'again'), surface: 'terminal' })
     expect(await ui.find({ key: `${answer.toLowerCase()}-action:${uuid}` })).toBeUndefined()
-    await ui.press({ key: `rewind:${uuid}` })
+    await ui.press({ key: `open:${uuid}` })
     await ui.press({ key: `${answer.toLowerCase()}-action:${uuid}` })
     expect(loads).toEqual([expected])
     expect(await ui.find({ key: `${answer.toLowerCase()}-action:${uuid}` })).toBeUndefined()
@@ -118,7 +118,7 @@ test('Rewind at the first prompt is refused before loading', async ($, on) => {
   })
 
   const ui = await $.ui.mount({ ...row('u1', 'composer', 'again'), surface: 'terminal' })
-  await ui.press({ key: 'rewind:u1' })
+  await ui.press({ key: 'open:u1' })
   await ui.press({ key: 'rewind-action:u1' })
   expect(loaded).toBe(false)
   expect(toasts).toEqual(['Cannot rewind to the first prompt: use /clear'])
@@ -145,14 +145,35 @@ test('blank lines in a prompt keep their rows', async $ => {
   await ui.unmount()
 })
 
+test('Copy puts the whole prompt on the clipboard and hides the action row', async ($, on) => {
+  const copies: string[] = []
+  const toasts: string[] = []
+  on('ui.copy', (_, e) => {
+    copies.push(e.text)
+    return { value: { isCopied: true } } as never
+  })
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined } as never
+  })
+
+  const ui = await $.ui.mount({ ...row('u1', 'composer', 'a\n\nb'), surface: 'terminal' })
+  await ui.press({ key: 'open:u1' })
+  await ui.press({ key: 'copy-action:u1' })
+  expect(copies).toEqual(['a\n\nb'])
+  expect(toasts).toEqual(['Copied the prompt'])
+  expect(await ui.find({ key: 'copy-action:u1' })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('pressing the card again or Cancel hides the action row', async $ => {
   const ui = await $.ui.mount({ ...row('u1', 'composer', 'hi'), surface: 'terminal' })
-  await ui.press({ key: 'rewind:u1' })
+  await ui.press({ key: 'open:u1' })
   expect(await ui.find({ key: 'fork-action:u1' })).toBeDefined()
   await ui.press({ key: 'cancel-action:u1' })
   expect(await ui.find({ key: 'fork-action:u1' })).toBeUndefined()
-  await ui.press({ key: 'rewind:u1' })
-  await ui.press({ key: 'rewind:u1' })
+  await ui.press({ key: 'open:u1' })
+  await ui.press({ key: 'open:u1' })
   expect(await ui.find({ key: 'fork-action:u1' })).toBeUndefined()
   await ui.unmount()
 })

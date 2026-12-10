@@ -2,6 +2,6 @@ export type OpenPrompt = string | null
 
 declare module 'claude-code' {
   interface PluginState {
-    'prompt-rewind': { open: OpenPrompt }
+    'custom-user-message': { open: OpenPrompt }
   }
 }

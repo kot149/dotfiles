@@ -32,7 +32,7 @@
     "CLAUDE_AFK_TIMEOUT_MS": "2147483647",
     "CLAUDE_CODE_THRIFTY_SONIC": "0",
     "RTK_SUPPRESS_HOOK_WARNING": "1",
-    "CLAUDE_CODE_PLUGIN_DIRS": "{{ list "~/.claude/mods/collapse-diff" "~/.claude/mods/prompt-nav" "~/.claude/mods/prompt-rewind" | join (eq .chezmoi.os "windows" | ternary ";" ":") }}"
+    "CLAUDE_CODE_PLUGIN_DIRS": "{{ list "~/.claude/mods/collapse-diff" "~/.claude/mods/prompt-nav" "~/.claude/mods/custom-user-message" | join (eq .chezmoi.os "windows" | ternary ";" ":") }}"
   },
   "hooks": {{ includeTemplate "agents/hooks.tmpl" (dict "agent" "claude" "hooks" .agent_hooks) }},
   "statusLine": {

@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, SessionMessage } from 'claude-code'
+import type { EngineInterface, Register, SessionMessage, UiPressArgument } from 'claude-code'
 
 import type { OpenPrompt } from '../types'
 
 // The prompt whose action row is shown under its card, by message id.
-const open = atom({ plugin: 'prompt-rewind', key: 'open' } as const, null as OpenPrompt)
+const open = atom({ plugin: 'custom-user-message', key: 'open' } as const, null as OpenPrompt)
 
 type Action = 'rewind' | 'fork'
 
@@ -82,7 +82,13 @@ async function act($: EngineInterface, action: Action, uuid: string, text: strin
   await $.prompt.fill({ text, mode: 'replace' })
 }
 
-type Background = { color: string; hover: string }
+async function copy($: EngineInterface, text: string, surface: UiPressArgument['surface']): Promise<void> {
+  await update($, open, () => null)
+  const copied = await $.ui.copy({ text, surface })
+  $.ui.toast(copied.isCopied ? 'Copied the prompt' : `Cannot copy: ${copied.reason}`)
+}
+
+type Background ={ color: string; hover: string }
 
 // The engine's userMessageBackground and its hover color per theme, as Claude Code 2.1.337 defines them (its ansi: colors as Ink's names); no theme key names them, so the theme setting picks one. Any other theme draws as dark.
 const DARK: Background = { color: 'rgb(55, 55, 55)', hover: 'rgb(70, 70, 70)' }
@@ -186,9 +192,9 @@ export const register: Register = on => {
     return (
       <Box marginTop={1} flexDirection="column">
         <Button
-          key={`rewind:${uuid}`}
+          key={`open:${uuid}`}
           plain
-          label={`Rewind or fork at: ${snippet(text)}`}
+          label={`Rewind, fork or copy: ${snippet(text)}`}
           onPress={() => update($, open, current => (current === uuid ? null : uuid))}
         >
           <Box
@@ -219,6 +225,10 @@ export const register: Register = on => {
             <Box width={1} />
             <Button key={`fork-action:${uuid}`} onPress={() => act($, 'fork', uuid, text)}>
               Fork
+            </Button>
+            <Box width={1} />
+            <Button key={`copy-action:${uuid}`} onPress={press => copy($, text, press.surface)}>
+              Copy
             </Button>
             <Box width={1} />
             <Button key={`cancel-action:${uuid}`} dimColor onPress={() => update($, open, () => null)}>
