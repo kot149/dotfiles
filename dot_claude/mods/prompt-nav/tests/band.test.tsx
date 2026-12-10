@@ -76,6 +76,14 @@ test('the band shows a bar per prompt the person sent', async ($, on) => {
     for (const key of ['u1', 'u4', 'u8', 'bottom']) {
       expect(await ui.find({ key })).toBeDefined()
     }
+    const bars = (await ui.findAll({ type: 'Text' })).filter(node => node.text === '▋')
+    expect(bars.map(node => node.props.color)).toEqual([
+      '#474a64',
+      '#474a64',
+      '#6a6f95',
+      '#8e94c7',
+      '#b1b9f9',
+    ])
     for (const key of ['u2', 'u3', 'u9']) {
       expect(await ui.find({ key })).toBeUndefined()
     }

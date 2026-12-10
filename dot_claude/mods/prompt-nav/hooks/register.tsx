@@ -19,6 +19,16 @@ const BOTTOM_COLUMNS = 3
 // The share of the band's width the bars may take; the rest shows a preview.
 const BAR_SHARE = 0.5
 
+// The newest SHADES prompts get one shade each, brightest first; older ones
+// share the dimmest. The shades scale the dark theme's `suggestion` color.
+const SHADES = 4
+const DIMMEST = 0.4
+const BASE = [0xb1, 0xb9, 0xf9]
+const COLORS = Array.from({ length: SHADES }, (_, level) => {
+  const scale = 1 - ((1 - DIMMEST) * level) / Math.max(1, SHADES - 1)
+  return `#${BASE.map(c => Math.round(c * scale).toString(16).padStart(2, '0')).join('')}`
+})
+
 const WIDE =
   /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u
 
@@ -179,7 +189,7 @@ export const register: Register = on => {
               onPress={() => jumpTo($, prompt.id)}
             >
               <Text
-                color="suggestion"
+                color={COLORS[Math.min(shown.length - 1 - index, SHADES - 1)]}
                 inverse
                 hover={{ scope: `prompt:${prompt.id}`, color: 'claude' }}
               >
