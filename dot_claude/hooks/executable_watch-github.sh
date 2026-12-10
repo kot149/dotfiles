@@ -3,7 +3,7 @@
 #
 # PostToolUse on Bash, registered twice:
 #   `notice`: synchronous. Tells Claude a watch is running, so it does not poll GitHub itself.
-#   no argument (asyncRewake): after `git push`, poll the pushed commit's check runs and commit statuses until all finish. After a review-thread reply, a PR comment or a review request, poll the PR for comments and reviews by others. Exit 2 with a summary on stderr to wake Claude. A newer watch of the same branch or PR ends the older one.
+#   no argument (asyncRewake): after `git push`, poll the pushed commit's check runs and commit statuses until all finish. After a review-thread reply, a PR comment or a review request, poll the PR for comments and reviews by others. CodeRabbit counts as another reviewer: its comments, and its check run finishing, wake Claude after a PR action, and after a push, its new comments, or the reason it did not review, are added to the CI result. Exit 2 with a summary on stderr to wake Claude. A newer watch of the same branch or PR ends the older one.
 # WATCH_GITHUB_DRY_RUN=1 prints the detected watch instead of running it.
 
 CI_TIMEOUT=${WATCH_GITHUB_CI_TIMEOUT:-3600}
@@ -147,7 +147,8 @@ watch_ci() {
     fi
     claim "ci $REPO $branch"
 
-    local start=$SECONDS
+    local start=$SECONDS pushed
+    pushed=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     while :; do
         sleep "$CI_INTERVAL"
         current || exit 0
@@ -176,11 +177,31 @@ watch_ci() {
         fi
         failed=$(jq '[.[] | select(.state == "fail")] | length' <<<"$checks")
         if ((failed == 0)); then
-            wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) passed: $total checks."
+            wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) passed: $total checks.$(coderabbit_note "$checks" "$branch" "$pushed")"
         fi
         lines=$(jq -r '.[] | select(.state == "fail") | "- \(.name): \(.conclusion) \(.url // "")"' <<<"$checks")
-        wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) failed: $failed of $total checks.$NL$lines${NL}Look into the failed logs (e.g. gh run view --log-failed) before reporting to the user."
+        wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) failed: $failed of $total checks.$NL$lines${NL}Look into the failed logs (e.g. gh run view --log-failed) before reporting to the user.$(coderabbit_note "$checks" "$branch" "$pushed")"
     done
+}
+
+# CodeRabbit reports a review of the push as a check run, but its findings are posted on the pull request.
+# A run that ends without reviewing passes CI too; the reasons worth telling are a base branch it does not review and a rate limit.
+coderabbit_note() {
+    local me items skipped
+    skipped=$(jq -r '[.[] | select(.app == "coderabbitai" and .conclusion != "success" and ((.title // "") | test("reviews are disabled|rate limited"; "i"))) | .title][0] // empty' <<<"$1")
+    if [[ -n "$skipped" ]]; then
+        printf '%s' "${NL}CodeRabbit did not review this push: $skipped. Mention this to the user."
+        return 0
+    fi
+    jq -e 'any(.[]; .app == "coderabbitai" and .conclusion == "success")' <<<"$1" >/dev/null || return 0
+    PR=$(gh pr view "$2" -R "$REPO" --json number -q .number 2>/dev/null) || return 0
+    me=$(gh api user --jq .login 2>/dev/null) || return 0
+    items=$(fetch_activity "$me" "$3") || return 0
+    if [[ -z "$items" ]]; then
+        printf '%s' "${NL}CodeRabbit reviewed the push and left no new comments on $REPO#$PR."
+    else
+        printf '%s' "${NL}CodeRabbit reviewed the push. New activity on $REPO#$PR since the push:$NL$(head -n 20 <<<"$items")${NL}Read the threads (they may need a reply or a fix) and report to the user."
+    fi
 }
 
 fetch_checks() {
@@ -188,7 +209,7 @@ fetch_checks() {
     runs=$(gh api "repos/$1/commits/$2/check-runs?per_page=100" 2>/dev/null) || return 1
     statuses=$(gh api "repos/$1/commits/$2/status?per_page=100" 2>/dev/null) || return 1
     jq -n --argjson r "$runs" --argjson s "$statuses" '
-        [($r.check_runs[] | {name, url: .html_url, conclusion,
+        [($r.check_runs[] | {name, url: .html_url, conclusion, app: .app.slug, title: .output.title,
             state: (if .status != "completed" then "pending"
                     elif (.conclusion | IN("success", "neutral", "skipped")) then "pass"
                     else "fail" end)}),
@@ -197,7 +218,7 @@ fetch_checks() {
 }
 
 watch_review() {
-    local info me since items count=0 start=$SECONDS
+    local info me since items state head count=0 start=$SECONDS
     if [[ -z "$PR" || -z "$REPO" || ! "$PR" =~ ^[0-9]+$ ]]; then
         info=$(gh pr view ${PR:+"$PR"} ${REPO:+-R "$REPO"} --json number,url -q '"\(.number) \(.url)"' 2>/dev/null) || exit 0
         PR=${info%% *}
@@ -211,30 +232,49 @@ watch_review() {
     while ((SECONDS - start < REVIEW_TIMEOUT)); do
         sleep "$REVIEW_INTERVAL"
         current || exit 0
-        [[ "$(gh api "repos/$REPO/pulls/$PR" --jq .state 2>/dev/null)" == closed ]] && exit 0
-        items=$(fetch_activity "$me" "$since") || continue
+        read -r state head < <(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.head.sha)"' 2>/dev/null)
+        [[ "$state" == closed ]] && exit 0
+        items=$(fetch_activity "$me" "$since" "$head") || continue
         [[ -n "$items" ]] || continue
         # Reviewers often answer several threads in a row; collect them before waking.
         if ((count == 0)); then
             count=1
             sleep "$REVIEW_SETTLE"
             current || exit 0
-            items=$(fetch_activity "$me" "$since") || continue
+            items=$(fetch_activity "$me" "$since" "$head") || continue
         fi
         wake "[watch-github] New activity on $REPO#$PR from others since $since:$NL$(head -n 20 <<<"$items")${NL}Read the threads (they may need a reply or a fix) and report to the user."
     done
 }
 
+# Bodies lose HTML comments and HTML tags, which fill the start of CodeRabbit's. Other angle brackets, such as List<String>, stay.
+# shellcheck disable=SC2016 # jq variables, not shell ones
+ACTIVITY_JQ='def text: (. // "") | gsub("\\s+"; " ") | gsub("<!--.*?-->"; "") | gsub("</?(a|b|br|code|dd|details|div|dl|dt|em|h[1-6]|hr|i|img|li|ol|p|picture|pre|source|strong|sub|summary|sup|table|tbody|td|th|thead|tr|ul)\\b[^>]*>"; " "; "i") | gsub("\\s+"; " ") | ltrimstr(" ") | .[0:300];
+def others: select(.user.login != $me);'
+
+# Comments and reviews by others than $1 since $2, plus CodeRabbit's check run on head $3 finishing a review or hitting its rate limit.
+# Bots' PR comments are left out, except CodeRabbit's replies. Its acknowledgement of a review command, and the summary comment a first review creates, are posted before the review.
+# shellcheck disable=SC2016
 fetch_activity() {
-    local me=$1 since=$2 sel
-    sel="select(.user.login != \"$me\")"
+    local rc ic rv cr
+    rc=$(gh api --paginate "repos/$REPO/pulls/$PR/comments?since=$2&per_page=100" 2>/dev/null) || return 1
+    ic=$(gh api --paginate "repos/$REPO/issues/$PR/comments?since=$2&per_page=100" 2>/dev/null) || return 1
+    rv=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" 2>/dev/null) || return 1
+    if [[ -n "$3" ]]; then
+        cr=$(gh api "repos/$REPO/commits/$3/check-runs?check_name=CodeRabbit" 2>/dev/null) || return 1
+    fi
     {
-        gh api --paginate "repos/$REPO/pulls/$PR/comments?since=$since&per_page=100" \
-            --jq ".[] | $sel | select(.created_at > \"$since\") | \"- review comment by \(.user.login) on \(.path):\(.line // .original_line // \"\"): \(.body | gsub(\"\\\\s+\"; \" \") | .[0:300]) \(.html_url)\"" || return 1
-        gh api --paginate "repos/$REPO/issues/$PR/comments?since=$since&per_page=100" \
-            --jq ".[] | $sel | select(.user.type != \"Bot\" and .created_at > \"$since\") | \"- comment by \(.user.login): \(.body | gsub(\"\\\\s+\"; \" \") | .[0:300]) \(.html_url)\"" || return 1
-        gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" \
-            --jq ".[] | $sel | select(.submitted_at != null and .submitted_at > \"$since\") | \"- review (\(.state)) by \(.user.login): \(.body // \"\" | gsub(\"\\\\s+\"; \" \") | .[0:300]) \(.html_url)\"" || return 1
+        jq -r --arg me "$1" --arg since "$2" "$ACTIVITY_JQ"'.[] | others | select(.created_at > $since)
+            | "- review comment by \(.user.login) on \(.path):\(.line // .original_line // ""): \(.body | text) \(.html_url)"' <<<"$rc"
+        jq -r --arg me "$1" --arg since "$2" "$ACTIVITY_JQ"'.[] | others | select(.created_at > $since)
+            | select(.user.type != "Bot" or (.user.login == "coderabbitai[bot]" and (.body | test("CodeRabbit review command invocation|summarize by coderabbit\\.ai") | not)))
+            | "- comment by \(.user.login): \(.body | text) \(.html_url)"' <<<"$ic"
+        jq -r --arg me "$1" --arg since "$2" "$ACTIVITY_JQ"'.[] | others | select(.submitted_at != null and .submitted_at > $since)
+            | "- review (\(.state)) by \(.user.login): \(.body | text) \(.html_url)"' <<<"$rv"
+        [[ -z "$cr" ]] || jq -r --arg since "$2" '.check_runs[]
+            | select(.app.slug == "coderabbitai" and .status == "completed" and .completed_at > $since)
+            | select(.conclusion == "success" or ((.output.title // "") | test("rate limited"; "i")))
+            | "- CodeRabbit check \(.conclusion): \(.output.title // "") \(.html_url)"' <<<"$cr"
     } 2>/dev/null
 }
 

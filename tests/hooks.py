@@ -213,6 +213,7 @@ WATCH_CASES: list[tuple[str, str, None | str]] = [
     ("gh api graphql -f query='mutation { resolveReviewThread(input: {}) { thread { id } } }'", "", None),
     ("gh pr comment 9 --body 'fixed in 3 places'", "", "review 9 - <repo>"),
     ("gh pr comment https://github.com/o/r/pull/9 -b ok", "", "review 9 - <repo>"),
+    ("gh pr comment 9 --body '@coderabbitai full review'", "", "review 9 - <repo>"),
     ("gh pr comment --body ok -R o/r", "", "review - o/r <repo>"),
     ("gh pr edit 9 --add-reviewer alice", "", "review 9 - <repo>"),
     ("gh pr edit 9 --title x", "", None),
