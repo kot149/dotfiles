@@ -138,6 +138,13 @@ test('a long prompt wraps inside the card with the bar on every row', async $ =>
   await ui.unmount()
 })
 
+test('blank lines in a prompt keep their rows', async $ => {
+  const ui = await $.ui.mount({ ...row('u1', 'composer', 'a\n\n\nb'), surface: 'terminal' })
+  const texts = (await ui.findAll({ type: 'Text' })).filter(node => node.text !== '▍')
+  expect(texts.map(node => node.text)).toEqual(['a', ' ', ' ', 'b'])
+  await ui.unmount()
+})
+
 test('pressing the card again or Cancel hides the action row', async $ => {
   const ui = await $.ui.mount({ ...row('u1', 'composer', 'hi'), surface: 'terminal' })
   await ui.press({ key: 'rewind:u1' })

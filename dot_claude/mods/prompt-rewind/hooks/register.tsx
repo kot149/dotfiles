@@ -199,7 +199,8 @@ export const register: Register = on => {
             hover={{ scope, backgroundColor: hover }}
           >
             {lines.map(line => (
-              <Text>{line}</Text>
+              // An empty Text takes no row, so a blank line is drawn as a space.
+              <Text>{line === '' ? ' ' : line}</Text>
             ))}
           </Box>
         </Button>
