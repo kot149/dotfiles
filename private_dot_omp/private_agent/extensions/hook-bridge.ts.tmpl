@@ -1,0 +1,140 @@
+import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent"
+{{ includeTemplate "agents/hook-bridge.ts" (dict "hooks" .agent_hooks) }}
+// omp side: tool_call runs PreToolUse hooks (ask opens a confirm dialog), tool_result runs PostToolUse hooks, and session_stop runs Stop hooks.
+
+const TAG = "hook-bridge"
+
+/** Turns an omp edit payload (sloppy, hashline or apply_patch mode) into a Codex patch whose added lines are the new text. */
+function editPatch(text: string): string {
+  const out: string[] = []
+  let sloppy = false
+  let keep = false
+  for (const line of text.split("\n")) {
+    const open = line.match(/^@@:open\s+(.+)$/)
+    if (open) {
+      out.push(`*** Update File: ${open[1].trim().replace(/^"(.*)"$/, "$1")}`)
+      sloppy = true
+      keep = false
+      continue
+    }
+    const op = line.match(/^@@:(\w+)/)
+    if (sloppy && op) {
+      keep = ["rep", "repn", "before", "after"].includes(op[1])
+      continue
+    }
+    const tagged = line.match(/^\[(.+)#[0-9A-Fa-f]{4}\]\s*$/)
+    if (tagged || line.startsWith("*** ")) {
+      sloppy = false
+      out.push(tagged ? `*** Update File: ${tagged[1]}` : line)
+      continue
+    }
+    if (!sloppy) out.push(line)
+    else if (keep) out.push(`+${line.replace(/^\\(\\*@@:)/, "$1")}`)
+  }
+  return out.join("\n")
+}
+
+/** Claude Code's tool name and tool_input for an omp tool call. */
+function claudeInput(tool: string, input: Record<string, unknown>): [string, Record<string, unknown>] | undefined {
+  const text = (key: string) => (typeof input[key] === "string" ? (input[key] as string) : "")
+  switch (tool) {
+    case "bash":
+      return text("command") ? ["Bash", { command: text("command") }] : undefined
+    case "write":
+      return ["Write", { file_path: text("path"), content: text("content") }]
+    case "edit":
+      if (typeof input.new_string === "string") {
+        return ["Edit", { file_path: text("path"), old_string: text("old_string"), new_string: text("new_string") }]
+      }
+      if (Array.isArray(input.edits)) {
+        const diffs = input.edits.map((edit) => {
+          const diff = typeof edit?.diff === "string" ? edit.diff : ""
+          return edit?.op === "create" ? diff.replace(/^/gm, "+") : diff
+        })
+        return ["apply_patch", { command: [`*** Update File: ${text("path")}`, ...diffs].join("\n") }]
+      }
+      return text("input") ? ["apply_patch", { command: editPatch(text("input")) }] : undefined
+    case "apply_patch":
+      return ["apply_patch", { command: text("input") }]
+  }
+  const mcp = mcpToolName(tool)
+  return mcp ? [mcp, input] : undefined
+}
+
+export default function (pi: ExtensionAPI) {
+  const hooks = resolveHooks(TAG)
+  if (hooks.length === 0) return
+
+  pi.on("tool_call", async (event, ctx) => {
+    const claude = claudeInput(event.toolName, event.input as Record<string, unknown>)
+    if (!claude) return
+    const [toolName, toolInput] = claude
+    const selected = hooksFor(hooks, "PreToolUse", toolName)
+    if (selected.length === 0) return
+    const payload = JSON.stringify({
+      hook_event_name: "PreToolUse",
+      session_id: ctx.sessionManager.getSessionId(),
+      cwd: ctx.cwd,
+      tool_name: toolName,
+      tool_input: toolInput,
+    })
+    const outcomes = await Promise.all(selected.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))
+    const decisions = outcomes.map(preToolDecision).filter((d): d is Decision => d !== undefined)
+    const denies = decisions.filter((d) => d.decision === "deny")
+    if (denies.length > 0) return { block: true, reason: denies.map((d) => d.reason).join("\n\n") }
+    const asks = decisions.map((d) => d.reason)
+    if (asks.length === 0) return
+    const reason = asks.join("\n\n")
+    if (!ctx.hasUI) return { block: true, reason }
+    if (await ctx.ui.confirm("Hook asks for confirmation", reason)) return
+    return { block: true, reason: `The user declined this call.\n\n${reason}` }
+  })
+
+  pi.on("tool_result", async (event, ctx) => {
+    if (event.isError) return
+    const claude = claudeInput(event.toolName, event.input)
+    if (!claude) return
+    const [toolName, toolInput] = claude
+    const selected = hooksFor(hooks, "PostToolUse", toolName)
+    if (selected.length === 0) return
+    const details = event.details as { async?: { state?: string } } | undefined
+    const payload = JSON.stringify({
+      hook_event_name: "PostToolUse",
+      session_id: ctx.sessionManager.getSessionId(),
+      cwd: ctx.cwd,
+      tool_name: toolName,
+      tool_input: { ...toolInput, run_in_background: details?.async?.state === "running" },
+      tool_response: { stdout: textOf(event.content), stderr: "" },
+    })
+    const wake = (text: string) =>
+      pi.sendMessage({ customType: TAG, content: text, display: true }, { triggerTurn: true, deliverAs: "aside" })
+    for (const hook of selected.filter((h) => h.async)) startAsyncHook(hook, payload, ctx.cwd, TAG, wake)
+    const sync = selected.filter((h) => !h.async)
+    const contexts = (await Promise.all(sync.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))).map(postToolContext)
+    const additionalContext = contexts.filter((c): c is string => c !== undefined).join("\n\n")
+    return additionalContext ? { additionalContext } : undefined
+  })
+
+  pi.on("session_stop", async (event, ctx) => {
+    const selected = hooksFor(hooks, "Stop")
+    if (selected.length === 0) return
+    const reply = textOf(event.last_assistant_message?.content)
+    const lastUser = event.messages.findLast((message) => message.role === "user")
+    const sessionId = event.session_id || ctx.sessionManager.getSessionId()
+    const outcomes = await withTranscript(textOf(lastUser?.content), reply, (transcript) => {
+      const payload = JSON.stringify({
+        hook_event_name: "Stop",
+        session_id: sessionId,
+        cwd: ctx.cwd,
+        stop_hook_active: event.stop_hook_active,
+        last_assistant_message: reply,
+        transcript_path: transcript,
+      })
+      return Promise.all(selected.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))
+    })
+    const reasons = selected.map((hook, i) => stopReason(hook, outcomes[i])).filter((r): r is string => r !== undefined)
+    return reasons.length > 0 ? { decision: "block", reason: reasons.join("\n\n") } : undefined
+  })
+
+  pi.on("session_shutdown", () => stopAsyncHooks())
+}

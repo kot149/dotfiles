@@ -221,7 +221,7 @@ test:
     '{{ just_executable() }}' --justfile '{{ justfile() }}' hooks-lint || status=1
     '{{ just_executable() }}' --justfile '{{ justfile() }}' render-check || status=1
     '{{ just_executable() }}' --justfile '{{ justfile() }}' lint || status=1
-    for recipe in test-textlint test-skills-update test-skills-install test-writing-style test-opencode-guards test-hooks test-file-suggestion test-merge-config test-permissions test-lint; do
+    for recipe in test-textlint test-skills-update test-skills-install test-writing-style test-hook-bridge test-hooks test-file-suggestion test-merge-config test-permissions test-lint; do
         '{{ just_executable() }}' --justfile '{{ justfile() }}' "$recipe" || status=1
     done
     exit $status
@@ -249,10 +249,11 @@ test-skills-install:
 test-writing-style:
     bash tests/writing-style.sh
 
-# Test opencode tool guards
+# Test the opencode and omp hook bridges
 [group('test')]
-test-opencode-guards:
-    bun run tests/opencode-guards.js
+test-hook-bridge:
+    bun run tests/hook-bridge-opencode.js
+    bun run tests/hook-bridge-omp.js
 
 # Test shell hooks
 [group('test')]

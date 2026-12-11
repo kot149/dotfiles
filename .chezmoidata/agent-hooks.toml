@@ -5,9 +5,10 @@
 #   runner   bash | uv-script | bun | command (runs `command` verbatim)
 #   args     appended to the command after a space
 #   claude / codex   registers the hook for that agent: event, optional matcher, and handler keys (timeout, statusMessage, asyncRewake) copied as is
-#   opencode         runs the installed Claude / Codex copy as a PreToolUse guard from
-#                    ~/.config/opencode/plugins/guards.ts before the listed opencode
-#                    tools (bash, write, edit, apply_patch)
+#   bridge           also runs the installed Claude / Codex copy in opencode (~/.config/opencode/plugins/hook-bridge.ts)
+#                    and omp (~/.omp/agent/extensions/hook-bridge.ts) for the claude table's event. `tools` lists the
+#                    Claude tool names a tool event applies to (Bash, Write, Edit, apply_patch, mcp for any MCP tool);
+#                    a Stop hook takes an empty table
 #
 # A hook with both tables has its body in .chezmoitemplates/agents/<file> and a one-line include wrapper in dot_claude/hooks/ and dot_codex/hooks/; a Claude Code only hook is a plain file in dot_claude/hooks/.
 
@@ -17,6 +18,7 @@ file = "check-force-push.sh"
 runner = "bash"
 claude = { event = "PreToolUse", matcher = "Bash" }
 codex = { event = "PreToolUse", matcher = "^(Bash|Shell)$", timeout = 15, statusMessage = "Checking force push" }
+bridge = { tools = ["Bash"] }
 
 [[agent_hooks]]
 name = "check-github-api-write"
@@ -24,6 +26,7 @@ file = "check-github-api-write.sh"
 runner = "bash"
 claude = { event = "PreToolUse", matcher = "Bash" }
 codex = { event = "PreToolUse", matcher = "^(Bash|Shell)$", timeout = 15, statusMessage = "Checking GitHub API write" }
+bridge = { tools = ["Bash"] }
 
 [[agent_hooks]]
 name = "rewrite-git-c"
@@ -37,7 +40,7 @@ file = "check-package-manager.py"
 runner = "uv-script"
 claude = { event = "PreToolUse", matcher = "Bash" }
 codex = { event = "PreToolUse", matcher = "^(Bash|Shell)$", timeout = 15, statusMessage = "Checking package manager" }
-opencode = { tools = ["bash"] }
+bridge = { tools = ["Bash"] }
 
 [[agent_hooks]]
 name = "check-commit-sha-links"
@@ -45,7 +48,7 @@ file = "check-commit-sha-links.sh"
 runner = "bash"
 claude = { event = "PreToolUse", matcher = "Bash" }
 codex = { event = "PreToolUse", matcher = "^(Bash|Shell)$", timeout = 15, statusMessage = "Checking commit SHA links" }
-opencode = { tools = ["bash"] }
+bridge = { tools = ["Bash"] }
 
 [[agent_hooks]]
 name = "check-cargo-install"
@@ -53,7 +56,7 @@ file = "check-cargo-install.sh"
 runner = "bash"
 claude = { event = "PreToolUse", matcher = "Bash" }
 codex = { event = "PreToolUse", matcher = "^(Bash|Shell)$", timeout = 15, statusMessage = "Checking cargo install" }
-opencode = { tools = ["bash"] }
+bridge = { tools = ["Bash"] }
 
 # Claude Code runs rtk through rewrite-git-c.sh, which calls `rtk hook claude` itself.
 [[agent_hooks]]
@@ -68,7 +71,7 @@ file = "check-writing-style.js"
 runner = "bun"
 claude = { event = "PreToolUse", matcher = "Bash|Write|Edit|mcp__.*(?i:jira|confluence|atlassian).*", timeout = 30 }
 codex = { event = "PreToolUse", matcher = "^(Bash|Shell|apply_patch)$", timeout = 30, statusMessage = "Checking writing style" }
-opencode = { tools = ["bash", "write", "edit", "apply_patch"] }
+bridge = { tools = ["Bash", "Write", "Edit", "apply_patch", "mcp"] }
 
 [[agent_hooks]]
 name = "remind-stop-background"
@@ -82,6 +85,7 @@ file = "watch-github.sh"
 runner = "bash"
 args = "notice"
 claude = { event = "PostToolUse", matcher = "Bash" }
+bridge = { tools = ["Bash"] }
 
 # The timeout covers the script's longest watch (WATCH_GITHUB_REVIEW_TIMEOUT plus settling); asyncRewake hooks still enforce it.
 [[agent_hooks]]
@@ -89,24 +93,28 @@ name = "watch-github"
 file = "watch-github.sh"
 runner = "bash"
 claude = { event = "PostToolUse", matcher = "Bash", asyncRewake = true, timeout = 15000 }
+bridge = { tools = ["Bash"] }
 
 [[agent_hooks]]
 name = "check-japanese-reply"
 file = "check-japanese-reply.sh"
 runner = "bash"
 claude = { event = "Stop" }
+bridge = {}
 
 [[agent_hooks]]
 name = "check-unverified-reply"
 file = "check-unverified-reply.py"
 runner = "uv-script"
 claude = { event = "Stop" }
+bridge = {}
 
 [[agent_hooks]]
 name = "check-reply-format"
 file = "check-reply-format.js"
 runner = "bun"
 claude = { event = "Stop" }
+bridge = {}
 
 [[agent_hooks]]
 name = "keep-cache-warm"
