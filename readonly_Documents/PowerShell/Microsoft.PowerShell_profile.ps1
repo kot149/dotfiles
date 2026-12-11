@@ -712,6 +712,7 @@ if ($script:IsInteractiveShell) {
         abbr 'git ps' 'git push'
         abbr 'git ph' 'git push'
         abbr 'git psh' 'git push'
+        abbr 'git pus' 'git push'
         abbr 'git pb' 'git publish'
         abbr 'git pub' 'git publish'
 
