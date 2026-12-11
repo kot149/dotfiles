@@ -50,7 +50,7 @@ agents = ["claude", "agents"]
 # Needs the `agent-desktop` CLI on PATH.
 [[agent_skills]]
 repo = "vercel-labs/agent-desktop"
-rev = "0cb38a8aa9f52837420cd891da51698d7fea81e4"
+rev = "4a6ac0680c5c8eabf9d14ffa896120493061b778"
 prefix = "skills"
 names = ["agent-desktop", "agent-desktop-linux", "agent-desktop-macos", "agent-desktop-windows"]
 agents = ["claude", "agents"]
@@ -86,7 +86,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "f72828b1963140a33111a18bb3c4c64ebac305bc"
+rev = "5bcbabacf49c8158152a05ce361e0b5b846dd888"
 prefix = "skills/productivity"
 names = ["grilling"]
 agents = ["claude", "agents"]
@@ -94,7 +94,7 @@ agents = ["claude", "agents"]
 # grill-with-docs は grilling と domain-modeling を呼び出すだけのスキルなので、domain-modeling も併せて入れる。
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "f72828b1963140a33111a18bb3c4c64ebac305bc"
+rev = "5bcbabacf49c8158152a05ce361e0b5b846dd888"
 prefix = "skills/engineering"
 names = ["grill-with-docs", "domain-modeling"]
 agents = ["claude", "agents"]
@@ -125,7 +125,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "nanaism/yomiyasu"
-rev = "3979c750b5e1fe9892bd47bb354f0fb51d534ff2"
+rev = "f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b"
 prefix = "skills"
 names = ["yomiyasu"]
 agents = ["claude", "agents"]
@@ -133,7 +133,7 @@ agents = ["claude", "agents"]
 # Claude Code gets these from the enabled cloudflare@cloudflare plugin, so only the shared store (read by Codex, which has no Claude Code plugin mechanism) needs them materialized.
 [[agent_skills]]
 repo = "cloudflare/skills"
-rev = "47dfc2ce969bf62acf8bc231198ade4bb02712e0"
+rev = "a1a43d22585ad23bc4e51dc45dd70be030315939"
 prefix = "skills"
 names = [
   "agents-sdk",
@@ -175,7 +175,7 @@ agents = ["claude", "agents"]
 # SKILL.md sits at the repo root, so there is no per-skill subdirectory.
 [[agent_skills]]
 repo = "kajisho5/ffmpeg-skill"
-rev = "7d7c17b031631308c8a0aaefbd5b3e3211b62930"
+rev = "b94e605d6ed5deb0d89113c92dad1248013f6793"
 prefix = ""
 names = ["ffmpeg-skill"]
 agents = ["claude", "agents"]
