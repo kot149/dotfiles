@@ -107,5 +107,12 @@
         -dict-add "$key" "<dict><key>enabled</key><false/></dict>"
     done
     sudo -u {{ .chezmoi.username }} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+
+    # Disable the per-user app content index (CoreSpotlight) and the agents that feed it; takes effect at next login
+    uid=$(id -u {{ .chezmoi.username }})
+    for svc in corespotlightd managedcorespotlightd spotlightknowledged spotlightknowledged.importer \
+      spotlightknowledged.updater spotlightknowledged.updater.cachedelete suggestd siriknowledged; do
+      launchctl disable "gui/$uid/com.apple.$svc"
+    done
   '';
 }
