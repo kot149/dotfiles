@@ -18,6 +18,9 @@
 ## Git
 
 - Do not add co-authored-by lines to commit messages without the user's permission.
+- Before creating commits, check `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` in the actual commit directory against the intended account for the destination. Stop on mismatch or uncertainty. Preserve the original author when replaying someone else's work.
+- For temporary clones, carry over the source repository's effective `user.name`, `user.email`, `user.signingkey`, `commit.gpgsign`, and `gpg.format` using clone-local settings. Verify them again; path-based `includeIf` rules may no longer apply. Never disable hooks or signing to bypass a failure.
+- Before installing or pushing rewritten history, compare the raw author and committer of every resulting commit with the original mapping and verify required signatures. Stop on any unapproved difference.
 - Do not include issue numbers in branch names (e.g. `issue-20`, `fix-123`) in principle. Use a short descriptive slug instead (e.g. `fix-login-redirect`). Exception: when the project rules require it, or when there is a clear reason to include it (existing convention in the repo, tooling that keys off the number, etc.).
 
 ## Documentation
