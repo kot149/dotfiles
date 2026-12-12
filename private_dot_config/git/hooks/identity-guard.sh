@@ -1,0 +1,65 @@
+#!/bin/sh
+# Machine-only policy. Do not read identity rules from the repository being checked.
+policy=$HOME/.config/git/identity-guard.conf
+if [ ! -e "$policy" ]; then
+	return 0
+fi
+
+setting() {
+	value=$(git config --file "$policy" --get "guard.$1") && [ -n "$value" ] || {
+		printf 'Missing or invalid guard.%s in %s\n' "$1" "$policy" >&2
+		return 1
+	}
+	printf '%s' "$value" | tr '[:upper:]' '[:lower:]'
+}
+
+owner=$(setting owner) || exit 1
+blocked_name=$(setting blockedName) || exit 1
+blocked_email=$(setting blockedEmail) || exit 1
+
+normalize_path() {
+	if command -v cygpath >/dev/null; then
+		# Git for Windows can supply C:/..., C:\..., /c/... or file:///C:/...
+		case "$1" in
+			/[A-Za-z]:/*) set -- "${1#/}" ;;
+		esac
+		path=$(cygpath -au -- "$1") || return 1
+		path=$(realpath -m -- "$path") || return 1
+		printf '%s' "$path" | tr '[:upper:]' '[:lower:]'
+	else
+		realpath -m -- "$1" 2>/dev/null || (CDPATH='' && cd -P -- "$1" && pwd -P)
+	fi
+}
+
+directory=$(git config --file "$policy" --path --get guard.directory) || exit 1
+case "$directory" in
+	/*|[A-Za-z]:[\\/]*) directory=$(normalize_path "$directory") || exit 1 ;;
+	*) echo 'guard.directory must be an absolute path or start with ~/' >&2; exit 1 ;;
+esac
+
+protected_url() {
+	case "$1" in
+		https://*|http://*|ssh://*|git@*:*)
+			remote=${1#*://}
+			remote=${remote#*@}
+			remote=$(printf '%s' "$remote" | tr '[:upper:]' '[:lower:]')
+			case "$remote" in
+				github.com/"$owner"/*|github.com:"$owner"/*|github.com:*/"$owner"/*|github.com-*/"$owner"/*|github.com-*:"$owner"/*)
+					return 0 ;;
+				*) return 1 ;;
+			esac ;;
+		file://localhost/*) path=${1#file://localhost} ;;
+		file:///*) path=${1#file://} ;;
+		[A-Za-z]:[\\/]*) path=$1 ;;
+		*:*) return 1 ;;
+		*) path=$1 ;;
+	esac
+	case "$path" in
+		\~/*) path=$HOME/${path#??} ;;
+	esac
+	path=$(normalize_path "$path") || return 1
+	case "$path" in
+		"$directory"|"$directory"/*) return 0 ;;
+		*) return 1 ;;
+	esac
+}

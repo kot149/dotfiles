@@ -1,0 +1,2 @@
+private_dot_config/git/hooks/* text eol=lf
+tests/git-hooks.sh text eol=lf

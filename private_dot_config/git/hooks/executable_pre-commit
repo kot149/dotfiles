@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+# shellcheck source=identity-guard.sh
+. "$(dirname "$0")/identity-guard.sh"
+
+protected_repo() {
+	protected_url "$repo_root" && return 0
+	while IFS= read -r url; do
+		protected_url "$url" && return 0
+	done <<EOF
+$(git remote | while IFS= read -r remote; do
+	git remote get-url --all "$remote"
+	git remote get-url --push --all "$remote"
+done)
+EOF
+	return 1
+}
+
+if [ -e "$policy" ] && protected_repo; then
+	for key in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+		ident=$(git var "$key")
+		ident=$(printf '%s' "$ident" | tr '[:upper:]' '[:lower:]')
+		name=${ident%% <*}
+		email=${ident#*<}
+		if [ "$name" = "$blocked_name" ] || [ "${email%%>*}" = "$blocked_email" ]; then
+			printf 'pre-commit: %s is not allowed in this repository.\n' "$key" >&2
+			exit 1
+		fi
+	done
+fi
+
+# A global core.hooksPath masks repository hooks.
+git_hooks_dir="$(git rev-parse --git-common-dir)/hooks"
+for hook in "$git_hooks_dir/pre-commit" "$repo_root/.vite-hooks/pre-commit" "$repo_root/.husky/pre-commit"; do
+	if [ -f "$hook" ]; then
+		PATH="$repo_root/node_modules/.bin:$PATH" exec sh "$hook" "$@"
+	fi
+done

@@ -221,7 +221,7 @@ test:
     '{{ just_executable() }}' --justfile '{{ justfile() }}' hooks-lint || status=1
     '{{ just_executable() }}' --justfile '{{ justfile() }}' render-check || status=1
     '{{ just_executable() }}' --justfile '{{ justfile() }}' lint || status=1
-    for recipe in test-textlint test-skills-update test-skills-install test-writing-style test-hook-bridge test-hooks test-file-suggestion test-merge-config test-permissions test-lint; do
+    for recipe in test-textlint test-skills-update test-skills-install test-writing-style test-hook-bridge test-hooks test-git-hooks test-file-suggestion test-merge-config test-permissions test-lint; do
         '{{ just_executable() }}' --justfile '{{ justfile() }}' "$recipe" || status=1
     done
     exit $status
@@ -259,6 +259,11 @@ test-hook-bridge:
 [group('test')]
 test-hooks:
     {{ uv_script }} tests/hooks.py
+
+# Exercise Git hooks with a disposable home and local remotes
+[group('test')]
+test-git-hooks:
+    bash tests/git-hooks.sh
 
 # Test file suggestions
 [group('test')]
