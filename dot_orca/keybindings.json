@@ -23,6 +23,16 @@
     },
     "linux": {},
     "win32": {
+      "tab.nextAllTypes": [
+        "Mod+Shift+BracketRight",
+        "Mod+PageDown"
+      ],
+      "tab.previousAllTypes": [
+        "Mod+Shift+BracketLeft",
+        "Mod+PageUp"
+      ],
+      "tab.nextTerminal": [],
+      "tab.previousTerminal": [],
       "terminal.splitRight": [
         "Mod+Slash"
       ],
