@@ -25,9 +25,11 @@ normalize_path() {
 		esac
 		path=$(cygpath -au -- "$1") || return 1
 		path=$(realpath -m -- "$path") || return 1
+		# Compare long native paths even when MSYS maps the same directory to /tmp.
+		path=$(cygpath -alm -- "$path") || return 1
 		printf '%s' "$path" | tr '[:upper:]' '[:lower:]'
 	else
-		realpath -m -- "$1" 2>/dev/null || (CDPATH='' && cd -P -- "$1" && pwd -P)
+		[ -d "$1" ] && (CDPATH='' && cd -P -- "$1" && pwd -P)
 	fi
 }
 
@@ -35,9 +37,12 @@ directories=$(git config --file "$policy" --path --get-all guard.directory) || e
 roots=''
 while IFS= read -r directory; do
 	case "$directory" in
-		/*|[A-Za-z]:[\\/]*) root=$(normalize_path "$directory") || exit 1 ;;
+		/*|[A-Za-z]:[\\/]*) ;;
 		*) echo 'guard.directory must be an absolute path or start with ~/' >&2; exit 1 ;;
 	esac
+	# A configured workspace may not have been created yet.
+	[ -d "$directory" ] || continue
+	root=$(normalize_path "$directory") || exit 1
 	roots="${roots:+$roots
 }$root"
 done <<EOF
@@ -65,6 +70,7 @@ protected_url() {
 	case "$path" in
 		\~/*) path=$HOME/${path#??} ;;
 	esac
+	[ -n "$roots" ] || return 1
 	path=$(normalize_path "$path") || return 1
 	while IFS= read -r root; do
 		case "$path" in

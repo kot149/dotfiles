@@ -3,6 +3,9 @@ set -euo pipefail
 
 sandbox=$(mktemp -d)
 trap 'cd / && rm -rf -- "$sandbox"' EXIT
+if command -v cygpath >/dev/null; then
+    sandbox=$(cygpath -alm "$sandbox")
+fi
 export HOME="$sandbox" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$sandbox/.gitconfig"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 hooks=$HOME/.config/git/hooks
@@ -27,6 +30,12 @@ expect_block() {
     shift
     if "$@" >"$HOME/result" 2>&1 || ! grep -Fq "$message" "$HOME/result"; then
         cat "$HOME/result" >&2
+        git config --file "$policy" --path --get-all guard.directory >&2
+        if [ "$2" = -C ]; then
+            git -C "$3" rev-parse --show-toplevel >&2
+        else
+            git rev-parse --show-toplevel >&2
+        fi
         echo "Expected rejection: $* ($message)" >&2
         exit 1
     fi
@@ -49,6 +58,8 @@ expect_block GIT_AUTHOR_IDENT git hook run pre-commit
 if command -v cygpath >/dev/null; then
     remote=$(cygpath -am "$remote")
     git remote set-url origin "file:///$remote"
+    expect_block GIT_AUTHOR_IDENT git hook run pre-commit
+    git config --file "$policy" --replace-all guard.directory "$(cygpath -ads "$HOME/Work Space")"
     expect_block GIT_AUTHOR_IDENT git hook run pre-commit
     git config --file "$policy" --replace-all guard.directory "$(cygpath -aw "$HOME/Work Space")"
     git remote set-url origin "$(cygpath -aw "$remote")"
