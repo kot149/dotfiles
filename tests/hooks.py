@@ -9,6 +9,7 @@ Tests for the Bash permission hooks in .chezmoitemplates/agents/ and Claude Code
 
 Each hook runs as a subprocess with the same stdin JSON the agents send, so a passing run means the installed hook behaves the same way.
 """
+
 import json
 import os
 import shutil
@@ -63,7 +64,7 @@ CASES: list[tuple[str, str, None | tuple[str, str]]] = [
     (PUSH, "# <<EOF\ngit push\nEOF", PUSH_ASK),
     (PUSH, "# don't\ngit -c core.x='a;b' push --force", FORCE_ASK),
     (PUSH, "git push origin main && git push --force origin other", FORCE_ASK),
-    (PUSH, "echo \"$(git push)\" && git push -f", FORCE_ASK),
+    (PUSH, 'echo "$(git push)" && git push -f', FORCE_ASK),
     (PUSH, "git push --help", None),
     (PUSH, "git push -h", None),
     (PUSH, "git push origin main --help", None),
@@ -142,12 +143,12 @@ CASES: list[tuple[str, str, None | tuple[str, str]]] = [
     (
         GH_API,
         "gh api graphql -f query='\n  mutation {\n"
-        "    resolveReviewThread(input: {threadId: \"x\"}) { thread { id } }\n  }\n'",
+        '    resolveReviewThread(input: {threadId: "x"}) { thread { id } }\n  }\n\'',
         GH_ASK,
     ),
     (GH_API, "gh api graphql \\\n  -f query='mutation { addComment(input:{}) { clientMutationId } }'", GH_ASK),
     (GH_API, "gh pr create --title x --body \"$(cat <<'EOF'\nIt's done; see notes.\nEOF\n)\"", GH_ASK),
-    (GH_API, "gh api graphql --input - <<'EOF'\n{\"query\": \"mutation { x }\"}\nEOF", GH_ASK),
+    (GH_API, 'gh api graphql --input - <<\'EOF\'\n{"query": "mutation { x }"}\nEOF', GH_ASK),
     (GH_API, "gh api graphql -f query='\n  query {\n    viewer { login }\n  }\n'", None),
     (GH_API, "echo '<<EOF'\ngh api graphql -f query='\n  mutation { x }\n'\nEOF", GH_ASK),
     (GH_API, "# <<EOF\ngh api graphql -f query='\n  mutation { x }\n'\nEOF", GH_ASK),
@@ -209,7 +210,11 @@ WATCH_CASES: list[tuple[str, str, None | str]] = [
     ("gh api 'repos/o/r/pulls/7/requested_reviewers' --method POST -f 'reviewers[]=a'", "", "review 7 o/r <repo>"),
     ("gh api repos/o/r/pulls/7/comments --paginate", "", None),
     ("gh api repos/o/r/issues/7/comments -X GET -f per_page=100", "", None),
-    ("gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {}) { comment { id } } }'", "", "review - - <repo>"),
+    (
+        "gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {}) { comment { id } } }'",
+        "",
+        "review - - <repo>",
+    ),
     ("gh api graphql -f query='mutation { resolveReviewThread(input: {}) { thread { id } } }'", "", None),
     ("gh pr comment 9 --body 'fixed in 3 places'", "", "review 9 - <repo>"),
     ("gh pr comment https://github.com/o/r/pull/9 -b ok", "", "review 9 - <repo>"),
@@ -242,6 +247,9 @@ UNVERIFIED_REPLY_CASES: list[tuple[str, str, bool]] = [
     ("直して", "修正しました。確かめられていません。", True),
     ("直して", "修正しました。テストは未確認です。", True),
     ("直して", "修正しました。動作確認はしていません。", True),
+    ("依存パッケージを最新にして", "デプロイと実動作確認は行っていません。", True),
+    ("直して", "テストをおこなっていません。", True),
+    ("直して", "動作確認は行いました。デプロイは行っていません。", False),
     ("直して", "修正しました。ビルドは確認できていません。", True),
     ("直して", "Fixed the parser. I haven't run the tests yet.", True),
     ("直して", "Fixed the parser. This is untested.", True),

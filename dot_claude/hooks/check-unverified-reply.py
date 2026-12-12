@@ -105,6 +105,7 @@ CHAIN = {
     "未だ",
     "実施",
     "実行",
+    "行う",
     "為る",
     "出来る",
     "終わる",
@@ -205,7 +206,8 @@ def japanese_notes(toks):
                 if is_note_end(follows):
                     yield start, t_end
                 break
-            elif t_lem not in CHAIN and t_lem not in VERIFY:
+            # UniDic can read 「確認は行って」 as 行く rather than 行う.
+            elif t_lem not in CHAIN and t_lem not in VERIFY and t_surface != "行っ":
                 break
             prev = t_lem
 
