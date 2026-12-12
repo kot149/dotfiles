@@ -31,13 +31,21 @@ normalize_path() {
 	fi
 }
 
-directory=$(git config --file "$policy" --path --get guard.directory) || exit 1
-case "$directory" in
-	/*|[A-Za-z]:[\\/]*) directory=$(normalize_path "$directory") || exit 1 ;;
-	*) echo 'guard.directory must be an absolute path or start with ~/' >&2; exit 1 ;;
-esac
+directories=$(git config --file "$policy" --path --get-all guard.directory) || exit 1
+roots=''
+while IFS= read -r directory; do
+	case "$directory" in
+		/*|[A-Za-z]:[\\/]*) root=$(normalize_path "$directory") || exit 1 ;;
+		*) echo 'guard.directory must be an absolute path or start with ~/' >&2; exit 1 ;;
+	esac
+	roots="${roots:+$roots
+}$root"
+done <<EOF
+$directories
+EOF
 
 protected_url() {
+	[ -n "$1" ] || return 1
 	case "$1" in
 		https://*|http://*|ssh://*|git@*:*)
 			remote=${1#*://}
@@ -58,8 +66,12 @@ protected_url() {
 		\~/*) path=$HOME/${path#??} ;;
 	esac
 	path=$(normalize_path "$path") || return 1
-	case "$path" in
-		"$directory"|"$directory"/*) return 0 ;;
-		*) return 1 ;;
-	esac
+	while IFS= read -r root; do
+		case "$path" in
+			"$root"|"$root"/*) return 0 ;;
+		esac
+	done <<EOF
+$roots
+EOF
+	return 1
 }

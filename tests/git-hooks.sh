@@ -18,6 +18,7 @@ git config --global user.email other@example.test
 policy=$HOME/.config/git/identity-guard.conf
 git config --file "$policy" guard.owner example-org
 git config --file "$policy" guard.directory \~/'Work Space'
+git config --file "$policy" --add guard.directory \~/secondary
 git config --file "$policy" guard.blockedName Blocked
 git config --file "$policy" guard.blockedEmail blocked@example.test
 
@@ -35,6 +36,10 @@ remote="$HOME/Work Space/target.git"
 git init -q --bare -b main "$remote"
 git init -q "$HOME/Work Space/project"
 expect_block GIT_AUTHOR_IDENT git -C "$HOME/Work Space/project" hook run pre-commit
+git init -q "$HOME/secondary/project"
+expect_block GIT_AUTHOR_IDENT git -C "$HOME/secondary/project" hook run pre-commit
+git init -q "$HOME/secondary-other/project"
+git -C "$HOME/secondary-other/project" hook run pre-commit
 git init -q "$HOME/clone"
 cd "$HOME/clone"
 git remote add origin https://github.com/example-org-other/test.git
@@ -45,10 +50,10 @@ if command -v cygpath >/dev/null; then
     remote=$(cygpath -am "$remote")
     git remote set-url origin "file:///$remote"
     expect_block GIT_AUTHOR_IDENT git hook run pre-commit
-    git config --file "$policy" guard.directory "$(cygpath -aw "$HOME/Work Space")"
+    git config --file "$policy" --replace-all guard.directory "$(cygpath -aw "$HOME/Work Space")"
     git remote set-url origin "$(cygpath -aw "$remote")"
     expect_block GIT_AUTHOR_IDENT git hook run pre-commit
-    git config --file "$policy" guard.directory "$(cygpath -am "$HOME/work space")"
+    git config --file "$policy" --replace-all guard.directory "$(cygpath -am "$HOME/work space")"
 else
     git remote set-url origin "file://$remote"
     expect_block GIT_AUTHOR_IDENT git hook run pre-commit
