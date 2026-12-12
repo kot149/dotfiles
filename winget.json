@@ -25,9 +25,6 @@
 					"PackageIdentifier" : "BlueStack.BlueStacks"
 				},
 				{
-					"PackageIdentifier" : "Docker.DockerDesktop"
-				},
-				{
 					"PackageIdentifier" : "Git.Git"
 				},
 				{
@@ -52,13 +49,7 @@
 					"PackageIdentifier" : "OpenSCAD.OpenSCAD.Nightly"
 				},
 				{
-					"PackageIdentifier" : "RProject.R"
-				},
-				{
 					"PackageIdentifier" : "VideoLAN.VLC"
-				},
-				{
-					"PackageIdentifier" : "marha.VcXsrv"
 				},
 				{
 					"PackageIdentifier" : "XnSoft.XnConvert"
@@ -77,9 +68,6 @@
 				},
 				{
 					"PackageIdentifier" : "Tailscale.Tailscale"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.VCRedist.2010.x64"
 				},
 				{
 					"PackageIdentifier" : "TheDocumentFoundation.LibreOffice"
@@ -121,12 +109,6 @@
 					"PackageIdentifier" : "ArduinoSA.IDE.stable"
 				},
 				{
-					"PackageIdentifier" : "Microsoft.VCRedist.2008.x64"
-				},
-				{
-					"PackageIdentifier" : "Google.JapaneseIME"
-				},
-				{
 					"PackageIdentifier" : "GitHub.cli"
 				},
 				{
@@ -134,9 +116,6 @@
 				},
 				{
 					"PackageIdentifier" : "CubeSoft.CubePDF"
-				},
-				{
-					"PackageIdentifier" : "Volta.Volta"
 				},
 				{
 					"PackageIdentifier" : "QMK.QMKToolbox"
@@ -163,9 +142,6 @@
 					"PackageIdentifier" : "Microsoft.PowerShell"
 				},
 				{
-					"PackageIdentifier" : "StephanDilly.gitui"
-				},
-				{
 					"PackageIdentifier" : "Olivia.VIA"
 				},
 				{
@@ -178,16 +154,7 @@
 					"PackageIdentifier" : "Apple.iTunes"
 				},
 				{
-					"PackageIdentifier" : "stnkl.EverythingToolbar"
-				},
-				{
 					"PackageIdentifier" : "Microsoft.VisualStudio.2022.Community"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.VisualStudio.2022.BuildTools"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.VisualStudio.2019.BuildTools"
 				},
 				{
 					"PackageIdentifier" : "Guru3D.Afterburner"
@@ -232,16 +199,7 @@
 					"PackageIdentifier" : "RoyShilkrot.obs-backgroundremoval"
 				},
 				{
-					"PackageIdentifier" : "Microsoft.VCRedist.2012.x86"
-				},
-				{
 					"PackageIdentifier" : "Microsoft.DotNet.AspNetCore.8"
-				},
-				{
-					"PackageIdentifier" : "Intel.IntelDriverAndSupportAssistant"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.WindowsSDK.10.0.19041"
 				},
 				{
 					"PackageIdentifier" : "Famatech.AdvancedIPScanner"
@@ -256,25 +214,16 @@
 					"PackageIdentifier" : "Microsoft.VCRedist.2008.x86"
 				},
 				{
-					"PackageIdentifier" : "Microsoft.VCRedist.2013.x86"
-				},
-				{
 					"PackageIdentifier" : "Apple.AppleSoftwareUpdate"
 				},
 				{
 					"PackageIdentifier" : "LesFerch.WinSetView"
 				},
 				{
-					"PackageIdentifier" : "Microsoft.VCRedist.2010.x86"
-				},
-				{
 					"PackageIdentifier" : "Microsoft.DotNet.DesktopRuntime.8"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.DotNet.Runtime.8"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.VCRedist.2012.x64"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.VCRedist.2015+.x64"
@@ -331,12 +280,6 @@
 					"PackageIdentifier" : "Ninja-build.Ninja"
 				},
 				{
-					"PackageIdentifier" : "NordicSemiconductor.nrfutil"
-				},
-				{
-					"PackageIdentifier" : "Oven-sh.Bun.Profile"
-				},
-				{
 					"PackageIdentifier" : "Oven-sh.Bun"
 				},
 				{
@@ -376,19 +319,10 @@
 					"PackageIdentifier" : "twpayne.chezmoi"
 				},
 				{
-					"PackageIdentifier" : "LocalSend.LocalSend"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.VisualStudioCode.Insiders"
-				},
-				{
 					"PackageIdentifier" : "Ollama.Ollama"
 				},
 				{
 					"PackageIdentifier" : "mulaRahul.Keyviz"
-				},
-				{
-					"PackageIdentifier" : "Codeium.Windsurf"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.VisualStudioCode"
@@ -400,16 +334,7 @@
 					"PackageIdentifier" : "Google.Antigravity"
 				},
 				{
-					"PackageIdentifier" : "ZedIndustries.Zed.Preview"
-				},
-				{
 					"PackageIdentifier" : "File-New-Project.EarTrumpet"
-				},
-				{
-					"PackageIdentifier" : "Canonical.Ubuntu.1804"
-				},
-				{
-					"PackageIdentifier" : "Canonical.Ubuntu.2204"
 				},
 				{
 					"PackageIdentifier" : "Canonical.Ubuntu"
@@ -470,9 +395,6 @@
 				},
 				{
 					"PackageIdentifier" : "9N0ZTKF1QD98"
-				},
-				{
-					"PackageIdentifier" : "9NT1R1C2HH7J"
 				},
 				{
 					"PackageIdentifier" : "9NW5LPNVWFWJ"
