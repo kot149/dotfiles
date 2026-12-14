@@ -1,0 +1,24 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+set -euo pipefail
+
+config="$HOME/.config/karabiner/karabiner.json"
+[[ -f "$config" ]] || exit 0
+
+# Karabiner omits the multiplier when it equals the default (1).
+updated=$(jq --argjson wheel '{{ .karabiner.wheel | toJson }}' '
+  $wheel.pointing_motion_wheels_multiplier as $multiplier
+  | select(.profiles != null) as $original
+  | (.profiles[] | select(.devices != null) | .devices[]
+     | select(.identifiers // {} | contains($wheel.identifiers))
+     | select((.pointing_motion_wheels_multiplier // 1) != $multiplier)
+     | .pointing_motion_wheels_multiplier) = $multiplier
+  | select(. != $original)
+' "$config")
+[[ -n "$updated" ]] || exit 0
+
+tmp=$(mktemp "$config.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+printf '%s\n' "$updated" > "$tmp"
+mv "$tmp" "$config"
+{{- end -}}

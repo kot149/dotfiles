@@ -1,4 +1,6 @@
 {{- if eq .chezmoi.os "darwin" -}}
+{{- $device := merge (deepCopy .karabiner.initial_device) (dict "identifiers" .karabiner.wheel.identifiers) -}}
+{{- $profile := merge (deepCopy .karabiner.initial_profile) (dict "devices" (list $device)) -}}
 #!/bin/bash
 set -euo pipefail
 
@@ -20,35 +22,7 @@ mkdir -p "$karabiner_dir"
 
 if [ ! -f "$karabiner_json" ]; then
   cat >"$karabiner_json" <<'JSON'
-{
-  "profiles": [
-    {
-      "complex_modifications": {
-        "parameters": {
-          "basic.to_delayed_action_delay_milliseconds": 300
-        },
-        "rules": []
-      },
-      "devices": [
-        {
-          "identifiers": {
-            "is_keyboard": true,
-            "is_pointing_device": true,
-            "product_id": 24926,
-            "vendor_id": 7504
-          },
-          "ignore": false,
-          "manipulate_caps_lock_led": false
-        }
-      ],
-      "name": "US",
-      "selected": true,
-      "virtual_hid_keyboard": {
-        "keyboard_type_v2": "ansi"
-      }
-    }
-  ]
-}
+{{ dict "profiles" (list $profile) | toPrettyJson }}
 JSON
 fi
 
@@ -59,6 +33,6 @@ else
 fi
 
 if [ -x "$karabiner_cli" ]; then
-  "$karabiner_cli" --select-profile US
+  "$karabiner_cli" --select-profile {{ $profile.name | quote }}
 fi
 {{- end -}}

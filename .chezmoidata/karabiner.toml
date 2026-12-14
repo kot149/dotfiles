@@ -1,0 +1,22 @@
+# Keep full wheel counts for my-mac-scroll in every profile.
+[karabiner.wheel]
+pointing_motion_wheels_multiplier = 1.0
+
+# LalaPadGen2 and moNa2 share these identifiers.
+[karabiner.wheel.identifiers]
+vendor_id = 7504
+product_id = 24926
+is_pointing_device = true
+
+# Seed a missing karabiner.json before Goku applies the key mappings.
+[karabiner.initial_profile]
+name = "US"
+selected = true
+virtual_hid_keyboard.keyboard_type_v2 = "ansi"
+complex_modifications.parameters."basic.to_delayed_action_delay_milliseconds" = 300
+complex_modifications.rules = []
+
+[karabiner.initial_device]
+identifiers.is_keyboard = true
+ignore = false
+manipulate_caps_lock_led = false
