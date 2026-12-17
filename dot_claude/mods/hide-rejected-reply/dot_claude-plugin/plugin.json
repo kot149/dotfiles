@@ -1,0 +1,6 @@
+{
+  "name": "hide-rejected-reply",
+  "version": "0.1.0",
+  "description": "Fold the reply a Stop hook sent back for rewriting into one line that opens on a click",
+  "types": "./types/index.d.ts"
+}

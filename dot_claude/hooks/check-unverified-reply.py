@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.15"
 # dependencies = ["fugashi==1.5.2", "unidic-lite==1.0.8"]
 # ///
-"""Stop hook: when the final reply says something is still unverified (「未確認です」「まだ確かめていません」 "not tested yet" ...), block the stop once and ask Claude to verify whatever it can check by itself. The next stop passes, which is where Claude reports the items it could not check and what blocks them. Other Stop hooks still check that stop, since only the hook that blocked leaves a marker for the session.
+"""Stop hook: when the final reply says something is still unverified (「未確認です」「まだ確かめていません」 "not tested yet" ...), block the stop once and ask Claude to verify whatever it can check by itself, then to write the whole reply again rather than only the new results. The next stop passes, which is where Claude reports the items it could not check and what blocks them. Other Stop hooks still check that stop, since only the hook that blocked leaves a marker for the session.
 
 Japanese is split into morphemes with fugashi (UniDic), so a note is a verification word followed by a negated predicate chain (確認/は/まだ/し/て/い/ませ/ん), or 未 + a verification noun that ends the noun phrase. Code blocks, inline code, blockquotes and quoted spans are removed first. These pass:
 - compound nouns (「未確認事項」「未確認報告」), passive forms (「実行されていません」) and plain refusals (「確認しません」)
@@ -260,14 +260,18 @@ sys.stdout.buffer.write(
                 + " / ".join(f'"{h}"' for h in list(dict.fromkeys(hits))[:3])
                 + ". Before stopping, verify everything you can check yourself with "
                 "the tools you have: run the tests, commands or scripts, read files and "
-                "logs, render or apply the change and inspect the result. Then report "
-                "the actual results instead of the unverified note. Leave an item "
+                "logs, render or apply the change and inspect the result. Leave an item "
                 "unverified only when something you cannot clear yourself blocks it: "
                 "it needs the user's permission (outward-facing, destructive or sudo "
                 "actions), credentials or access you lack, the user's device, GUI or "
-                "environment, or a costly run the user should approve. For each such "
-                "item, state concisely what was not checked and what blocks it. Do not "
-                "redo work that is already done."
+                "environment, or a costly run the user should approve. Do not redo work "
+                "that is already done. Then write your final reply again in full, as a "
+                "replacement for the last one, which the user's screen folds away: keep "
+                "everything from it that still holds (the answer, what changed, results, "
+                "open questions), put the new results in place of the unverified notes, "
+                "and for each item still unverified state concisely what was not checked "
+                "and what blocks it. Do not reply with only what you checked after this "
+                "message."
             ),
         },
         ensure_ascii=False,
