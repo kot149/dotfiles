@@ -89,6 +89,50 @@ const MISMATCH_ADVICE =
   " (例: 「READMEと実装が食い違う」→「READMEはタイムアウトを3秒と書いているが、実装は5秒」" +
   " /「値が食い違っている」→「値が一致しない」)";
 
+// 「動き」が物体や人、市場の物理的・数量的な動きを指す係り元。
+const MOTION_SUBJECTS = new Set([
+  "体",
+  "身体",
+  "手",
+  "足",
+  "腕",
+  "指",
+  "首",
+  "目",
+  "視線",
+  "口",
+  "筋肉",
+  "人",
+  "選手",
+  "動物",
+  "マウス",
+  "カーソル",
+  "ポインタ",
+  "カメラ",
+  "アニメーション",
+  "キャラクター",
+  "車",
+  "波",
+  "雲",
+  "市場",
+  "株価",
+  "相場",
+  "為替",
+  "価格",
+  "景気",
+  "世論",
+]);
+const MOTION_ADVICE =
+  "「動き」→ プログラムやシステムの振る舞いなら「挙動」と書く" +
+  " (例: 「この関数の動きを確認する」→「この関数の挙動を確認する」)";
+
+/** 「PRに動きがあった」「大きな動きはない」のように、活動や進展の有無を言う形。 */
+const isActivity = (tokens, i) => {
+  const particle = neighborIndex(tokens, i, 1);
+  if (particle < 0 || !["が", "は", "も"].includes(tokens[particle].surface_form)) return false;
+  return ["ある", "ない"].includes(dictionaryForm(neighbor(tokens, particle, 1)));
+};
+
 const HIT_ADVICE = {
   default:
     "「当たる」→「該当する」「相当する」と書くか、「AはBです」と言い切る。指摘や見方の評価なら「正しい」「妥当」と書く" +
@@ -323,6 +367,12 @@ const NOUN_RULES = {
   入り口: {
     skip: (tokens, i) => precedingNouns(tokens, i, 3).some((n) => ENTRANCE_PLACES.has(n)),
     advice: ENTRANCE_ADVICE,
+  },
+  動き: {
+    skip: (tokens, i) =>
+      precedingNouns(tokens, i, 3).some((n) => MOTION_SUBJECTS.has(n)) || isActivity(tokens, i),
+    advice: MOTION_ADVICE,
+    fix: "挙動",
   },
   帰結: {
     // 「〜に帰結する」という動詞用法は対象外で、「〜の帰結」「この帰結」「必然的帰結」を拾う。
@@ -606,7 +656,7 @@ function* findMatches(tokens) {
       const advice = typeof rule.advice === "function" ? rule.advice(tokens, i) : rule.advice;
       yield { ...hit, advice, ...fix };
     } else if (token.pos === "名詞" && NOUN_RULES[form] && !NOUN_RULES[form].skip?.(tokens, i)) {
-      yield { ...hit, advice: NOUN_RULES[form].advice };
+      yield { ...hit, advice: NOUN_RULES[form].advice, replacement: NOUN_RULES[form].fix };
     } else if (quiet >= 0) {
       yield { ...hit, length: quiet - hit.index, advice: QUIET_ADVICE };
     } else if (isLeaning(tokens, i)) {
