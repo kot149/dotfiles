@@ -133,6 +133,62 @@ const isActivity = (tokens, i) => {
   return ["ある", "ない"].includes(dictionaryForm(neighbor(tokens, particle, 1)));
 };
 
+// 「形」が目に見える形状を指す係り元。
+const SHAPE_SUBJECTS = new Set([
+  "顔",
+  "体",
+  "手",
+  "指",
+  "鼻",
+  "目",
+  "口",
+  "耳",
+  "頭",
+  "葉",
+  "花",
+  "雲",
+  "島",
+  "山",
+  "石",
+  "星",
+  "月",
+  "建物",
+  "屋根",
+  "器",
+  "皿",
+  "服",
+  "靴",
+  "文字",
+  "図",
+  "図形",
+  "線",
+  "矢印",
+  "ボタン",
+  "アイコン",
+  "ロゴ",
+  "カーソル",
+  "グラフ",
+]);
+// 「何らかの形で」「どんな形でも」は手段を限定しない慣用句。
+const SHAPE_IDIOMS = new Set(["何らかの", "なんらかの", "いずれかの", "どんな", "あらゆる"]);
+const SHAPE_ADVICE =
+  "「形」→ 何の構造や手段なのかを具体的に書く" +
+  " (例: 「APIの形を変える」→「APIのレスポンス型を変える」" +
+  " /「同じ形に揃える」→「同じ引数順と戻り値の型に揃える」" +
+  " /「キャッシュを使う形で実装する」→「キャッシュを使って実装する」)";
+
+/** 字義どおりの形状や、「形になる」「形だけの」などの慣用句。 */
+const isLiteralShape = (tokens, i) => {
+  // 「複数形」「過去形」の 形 (ガタ / ケイ) は接尾辞。
+  if (tokens[i].reading !== "カタチ") return true;
+  if (SHAPE_IDIOMS.has(dictionaryForm(neighbor(tokens, i, -1)))) return true;
+  const j = neighborIndex(tokens, i, 1);
+  const after = dictionaryForm(tokens[j] ?? {});
+  if (after === "だけ") return true;
+  if (after === "に" && ["なる", "する"].includes(dictionaryForm(neighbor(tokens, j, 1)))) return true;
+  return precedingNouns(tokens, i, 3).some((n) => SHAPE_SUBJECTS.has(n));
+};
+
 const HIT_ADVICE = {
   default:
     "「当たる」→「該当する」「相当する」と書くか、「AはBです」と言い切る。指摘や見方の評価なら「正しい」「妥当」と書く" +
@@ -374,6 +430,7 @@ const NOUN_RULES = {
     advice: MOTION_ADVICE,
     fix: "挙動",
   },
+  形: { skip: isLiteralShape, advice: SHAPE_ADVICE },
   帰結: {
     // 「〜に帰結する」という動詞用法は対象外で、「〜の帰結」「この帰結」「必然的帰結」を拾う。
     skip: (tokens, i) => dictionaryForm(neighbor(tokens, i, 1)) === "する",
