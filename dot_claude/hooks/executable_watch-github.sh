@@ -107,12 +107,15 @@ if [[ -n "$WATCH_GITHUB_DRY_RUN" ]]; then
 fi
 
 if [[ "$1" == notice ]]; then
+    # systemMessage is shown to the user; additionalContext goes to the model.
     if [[ "$KIND" == ci ]]; then
         MSG="A background hook is now watching CI for this push and will wake you with the result. Do not poll CI yourself (gh pr checks --watch, gh run watch, sleep loops); continue other work or end the turn."
+        SHOWN="watch-github: watching CI for this push in the background"
     else
         MSG="A background hook is now watching the pull request for replies and reviews from others (up to $((REVIEW_TIMEOUT / 3600))h) and will wake you when they arrive. Do not poll for them yourself; continue other work or end the turn."
+        SHOWN="watch-github: watching the pull request${PR:+ #$PR} for replies and reviews in the background (up to $((REVIEW_TIMEOUT / 3600))h)"
     fi
-    jq -cn --arg m "$MSG" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}'
+    jq -cn --arg m "$MSG" --arg s "$SHOWN" '{systemMessage: $s, hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}'
     exit 0
 fi
 

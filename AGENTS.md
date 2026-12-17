@@ -190,7 +190,7 @@ opencode and omp run the Claude Code hooks whose entries have a `bridge` table t
 | Claude event | opencode | omp |
 | --- | --- | --- |
 | PreToolUse | `ctx.tool.hook("execute.before")` throws on deny. An ask is kept for the call and `ctx.permission.hook("evaluate")` turns that call's permission check into a prompt, whatever the auto-approve gate decides. The reason goes into the request's `message`, which the v2.5.1 TUI does not show. | `tool_call` blocks on deny; an ask opens `ctx.ui.confirm` and blocks without a UI. |
-| PostToolUse | `execute.after` appends `additionalContext` to the result. | `tool_result` returns it as `additionalContext`. |
+| PostToolUse | `execute.after` appends `additionalContext` to the result; `systemMessage` is not shown. | `tool_result` returns it as `additionalContext` and shows `systemMessage` with `ctx.ui.notify`. |
 | asyncRewake | `ctx.session.synthetic` with the hook's stderr when it exits 2. | `pi.sendMessage(..., { triggerTurn: true, deliverAs: "aside" })`. |
 | Stop | `ctx.session.hook("experimental.idle")` continues the session with `ctx.session.synthetic`; the next idle reports `stop_hook_active`. | `session_stop` returns `decision: "block"`. |
 

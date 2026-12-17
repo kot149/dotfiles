@@ -54,11 +54,12 @@ async function load(file) {
   (await import(file)).default(pi);
   return { handlers, sent };
 }
+const notified = [];
 function context(cwd, { confirm, hasUI = true } = {}) {
   return {
     cwd,
     hasUI,
-    ui: { confirm: async () => confirm },
+    ui: { confirm: async () => confirm, notify: (message, type) => notified.push({ message, type }) },
     sessionManager: { getSessionId: () => `omp-${crypto.randomUUID()}` },
   };
 }
@@ -100,7 +101,7 @@ const input = await Bun.stdin.json();
 const event = input.hook_event_name;
 if (event === "PostToolUse") {
   if (process.argv[2] === "async") { console.error("woken: " + input.tool_input.command); process.exit(2); }
-  console.log(JSON.stringify({ hookSpecificOutput: { additionalContext: JSON.stringify(input) } }));
+  console.log(JSON.stringify({ systemMessage: "shown", hookSpecificOutput: { additionalContext: JSON.stringify(input) } }));
   process.exit(0);
 }
 if (event === "Stop") {
@@ -160,6 +161,7 @@ const posted = await fixture.handlers.tool_result(
 const payload = JSON.parse(posted.additionalContext);
 assert.deepEqual(payload.tool_input, { command: "git push", run_in_background: false });
 assert.deepEqual(payload.tool_response, { stdout: "pushed", stderr: "" });
+assert.deepEqual(notified, [{ message: "shown", type: "info" }]);
 for (let i = 0; i < 100 && fixture.sent.length === 0; i++) await Bun.sleep(50);
 assert.deepEqual(fixture.sent, [
   { message: { customType: "hook-bridge", content: "woken: git push", display: true }, options: { triggerTurn: true, deliverAs: "aside" } },
@@ -174,7 +176,7 @@ assert.equal(
   undefined,
 );
 fixture.handlers.session_shutdown();
-console.log("OK   PostToolUse context, async wake, background flag, errors skipped");
+console.log("OK   PostToolUse context, systemMessage notice, async wake, background flag, errors skipped");
 
 const stop = {
   type: "session_stop",

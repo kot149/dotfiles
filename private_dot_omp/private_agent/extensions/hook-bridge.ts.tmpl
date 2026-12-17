@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent"
 {{ includeTemplate "agents/hook-bridge.ts" (dict "hooks" .agent_hooks) }}
-// omp side: tool_call runs PreToolUse hooks (ask opens a confirm dialog), tool_result runs PostToolUse hooks, and session_stop runs Stop hooks.
+// omp side: tool_call runs PreToolUse hooks (ask opens a confirm dialog), tool_result runs PostToolUse hooks (a systemMessage becomes a notification), and session_stop runs Stop hooks.
 
 const TAG = "hook-bridge"
 
@@ -110,8 +110,14 @@ export default function (pi: ExtensionAPI) {
       pi.sendMessage({ customType: TAG, content: text, display: true }, { triggerTurn: true, deliverAs: "aside" })
     for (const hook of selected.filter((h) => h.async)) startAsyncHook(hook, payload, ctx.cwd, TAG, wake)
     const sync = selected.filter((h) => !h.async)
-    const contexts = (await Promise.all(sync.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))).map(postToolContext)
-    const additionalContext = contexts.filter((c): c is string => c !== undefined).join("\n\n")
+    const outcomes = await Promise.all(sync.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))
+    if (ctx.hasUI) {
+      for (const message of outcomes.map(userMessage)) if (message) ctx.ui.notify(message, "info")
+    }
+    const additionalContext = outcomes
+      .map(postToolContext)
+      .filter((c): c is string => c !== undefined)
+      .join("\n\n")
     return additionalContext ? { additionalContext } : undefined
   })
 

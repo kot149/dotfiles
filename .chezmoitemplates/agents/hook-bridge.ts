@@ -160,6 +160,13 @@ function postToolContext(out: Outcome | undefined): string | undefined {
   return typeof context === "string" && context.trim() ? context : undefined
 }
 
+/** The systemMessage a hook shows the user, as Claude Code does in its transcript. */
+function userMessage(out: Outcome | undefined): string | undefined {
+  if (!out || out.code === 2) return undefined
+  const message = parseJson(out.stdout)?.systemMessage
+  return typeof message === "string" && message.trim() ? message : undefined
+}
+
 /** The reason a Stop hook blocks the stop with, if it does. */
 function stopReason(hook: Runnable, out: Outcome | undefined): string | undefined {
   if (!out) return undefined
