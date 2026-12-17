@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
 /**
- * Stop hook: when the final Japanese reply uses italics or a bullet list whose items are not parallel, block the stop and ask Claude to rewrite the reply.
- *
- * The checks are textlint rules check-writing-style.js also applies to written documents, so replies and files follow the same rules.
+ * Stop hook: when the final reply trips one of the textlint rules check-writing-style.js applies to written documents (vague Japanese phrasing, italics, a bullet list whose items are not parallel, bullet characters instead of Markdown list syntax), block the stop and ask Claude to rewrite the reply, so replies and files follow the same rules.
  */
 import { TextlintKernel } from "@textlint/kernel@15.8.0";
 import markdownPlugin from "@textlint/textlint-plugin-markdown@15.8.0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import phrasingRule from "./textlint-rules/textlint-rule-ja-ai-phrasing.js";
 import parallelListRule from "./textlint-rules/textlint-rule-ja-parallel-list.js";
 import italicRule from "./textlint-rules/textlint-rule-no-italic.js";
+import pseudoBulletRule from "./textlint-rules/textlint-rule-no-pseudo-bullet.js";
 
 const textOf = (content) => {
   if (typeof content === "string") return content;
@@ -59,8 +59,10 @@ const { messages } = await new TextlintKernel().lintText(reply, {
   ext: ".md",
   plugins: [{ pluginId: "markdown", plugin: markdownPlugin.default ?? markdownPlugin }],
   rules: [
+    { ruleId: "ja-ai-phrasing", rule: phrasingRule.linter, options: true },
     { ruleId: "no-italic", rule: italicRule.linter, options: true },
     { ruleId: "ja-parallel-list", rule: parallelListRule.linter, options: true },
+    { ruleId: "no-pseudo-bullet", rule: pseudoBulletRule.linter, options: true },
   ],
 });
 if (messages.length === 0) process.exit(0);
@@ -75,7 +77,7 @@ console.log(
   JSON.stringify({
     decision: "block",
     reason:
-      "直前の返信の書式に指摘があります。\n" +
+      "直前の返信の表現や書式に指摘があります。\n" +
       `${findings}\n` +
       "指摘に従って同じ返信を書き直してください。作業やツール呼び出しはやり直さないでください。",
   }),
