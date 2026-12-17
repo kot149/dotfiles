@@ -189,6 +189,56 @@ const isLiteralShape = (tokens, i) => {
   return precedingNouns(tokens, i, 3).some((n) => SHAPE_SUBJECTS.has(n));
 };
 
+const EDITION_ADVICE =
+  "バージョンの意味の「版」→「バージョン」と書き、番号は「v0.2.0」の形で書く" +
+  " (例: 「版を上げる」→「バージョンを上げる」/「0.2.0版」→「v0.2.0」/「最新版」→「最新バージョン」)。" +
+  "「ARM対応版」「Windows版」のような派生物の意味は対象外";
+// 接尾辞の「版」のうち、バージョンの新旧を表す前置き。
+const EDITION_ORDER = new Set(["最新", "現行", "次"]);
+const VERSION_PREFIX = /^v$/i;
+
+/** 位置 i の直前に隙間なく連なるトークンの開始位置。 */
+const adjacentRunStart = (tokens, i, test) => {
+  let start = i;
+  while (start > 0) {
+    const prev = tokens[start - 1];
+    if (prev.word_position + prev.surface_form.length !== tokens[start].word_position || !test(prev)) break;
+    start -= 1;
+  }
+  return start;
+};
+
+const isVersionPart = (token) => token.pos === "名詞" && (token.pos_detail_1 === "数" || token.surface_form === ".");
+
+/**
+ * バージョンの意味で使う「版」。単独の「版を上げる」「この版」「版0.2.0」と、接尾辞の「0.2.0版」「最新版」を拾う。
+ * 「ARM対応版」「第2版」のように名詞に付く接尾辞と、「版を重ねる」は対象外。
+ */
+const editionMatch = (tokens, i) => {
+  const token = tokens[i];
+  if (token.pos !== "名詞" || token.surface_form !== "版") return undefined;
+  const hit = { index: token.word_position - 1, length: 1, advice: EDITION_ADVICE };
+  if (token.pos_detail_1 === "一般") {
+    const j = neighborIndex(tokens, i, 1);
+    const next = tokens[j] ?? {};
+    if (next.pos_detail_1 === "数") return { ...hit, replacement: "v", fixEnd: next.word_position - 1 };
+    if (dictionaryForm(neighbor(tokens, j, 1)) === "重ねる") return undefined;
+    return { ...hit, replacement: "バージョン" };
+  }
+  if (token.pos_detail_1 !== "接尾") return undefined;
+  if (EDITION_ORDER.has(dictionaryForm(tokens[i - 1] ?? {}))) return { ...hit, replacement: "バージョン" };
+  let start = adjacentRunStart(tokens, i, isVersionPart);
+  if (start === i) return undefined;
+  const number = tokens.slice(start, i).map((t) => t.surface_form).join("");
+  const prefixed = start > 0 && VERSION_PREFIX.test(tokens[start - 1].surface_form);
+  if (prefixed) start -= 1;
+  // 「第2版」は書籍の版数。
+  else if (dictionaryForm(tokens[start - 1] ?? {}) === "第" || !number.includes(".")) return undefined;
+  const index = tokens[start].word_position - 1;
+  const version = prefixed ? `${tokens[start].surface_form}${number}` : `v${number}`;
+  return { ...hit, index, length: token.word_position - index, replacement: version };
+};
+
 const HIT_ADVICE = {
   default:
     "「当たる」→「該当する」「相当する」と書くか、「AはBです」と言い切る。指摘や見方の評価なら「正しい」「妥当」と書く" +
@@ -431,6 +481,8 @@ const NOUN_RULES = {
     fix: "挙動",
   },
   形: { skip: isLiteralShape, advice: SHAPE_ADVICE },
+  旧版: { advice: EDITION_ADVICE, fix: "旧バージョン" },
+  新版: { advice: EDITION_ADVICE, fix: "新バージョン" },
   帰結: {
     // 「〜に帰結する」という動詞用法は対象外で、「〜の帰結」「この帰結」「必然的帰結」を拾う。
     skip: (tokens, i) => dictionaryForm(neighbor(tokens, i, 1)) === "する",
@@ -704,6 +756,7 @@ function* findMatches(tokens) {
     const surface = token.surface_form;
     const hit = { index: token.word_position - 1, length: surface.length };
     const quiet = quietEnd(tokens, i);
+    const edition = editionMatch(tokens, i);
 
     // 辞書にない漢語 (採番) は 採 (体言接続特殊２) + 番 に分かれるので、語幹だけの動詞は除く。
     if (token.pos === "動詞" && token.conjugated_form !== "体言接続特殊２" && VERB_RULES[form]) {
@@ -714,6 +767,8 @@ function* findMatches(tokens) {
       yield { ...hit, advice, ...fix };
     } else if (token.pos === "名詞" && NOUN_RULES[form] && !NOUN_RULES[form].skip?.(tokens, i)) {
       yield { ...hit, advice: NOUN_RULES[form].advice, replacement: NOUN_RULES[form].fix };
+    } else if (edition) {
+      yield edition;
     } else if (quiet >= 0) {
       yield { ...hit, length: quiet - hit.index, advice: QUIET_ADVICE };
     } else if (isLeaning(tokens, i)) {
