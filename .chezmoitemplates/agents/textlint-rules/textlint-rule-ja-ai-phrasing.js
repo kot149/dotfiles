@@ -303,6 +303,42 @@ const isInsufficient = (tokens, i) => {
   return ["は", "じゃ"].includes(before) && ["ない", "ぬ", "ます"].includes(after);
 };
 
+const SUFFICIENT_ADVICE =
+  "「〜で足りる」→「〜で十分」と書く" +
+  " (例: 「READMEの修正で足りる」→「READMEの修正で十分」/「この確認で足ります」→「この確認で十分です」)";
+
+/** 「これで足りる」「これでも足ります」の形。否定の「これで足りない」は対象外。 */
+const isSufficient = (tokens, i) => {
+  if (!["で", "でも"].includes(neighbor(tokens, i, -1).surface_form)) return false;
+  const next = neighbor(tokens, i, 1);
+  return !["ない", "ぬ"].includes(dictionaryForm(next)) && next.surface_form !== "ませ";
+};
+
+/**
+ * 「足りる」の活用形を「十分」に書き換える置換。後ろの助動詞ごと置き換える形は fixEnd を返す。「足りて」のように言い換えが一つに決まらない形は undefined で、指摘だけにする。
+ */
+const fixSufficient = (tokens, i) => {
+  if (!isSufficient(tokens, i)) return undefined;
+  const j = neighborIndex(tokens, i, 1);
+  const next = tokens[j] ?? {};
+  const nextForm = dictionaryForm(next);
+  const through = (replacement) => ({ replacement, fixEnd: next.word_position - 1 + next.surface_form.length });
+  if (["足りる", "足る"].includes(tokens[i].surface_form)) {
+    // 「足りる場合」「足りるので」は連体形なので「十分な」にする。
+    return { replacement: next.pos === "名詞" || ["ので", "のに"].includes(nextForm) ? "十分な" : "十分" };
+  }
+  if (next.surface_form === "ます") return through("十分です");
+  if (next.surface_form === "まし") return through("十分でし");
+  if (next.surface_form === "た") return through("十分だった");
+  return undefined;
+};
+
+const enoughRule = {
+  skip: (tokens, i) => !isInsufficient(tokens, i) && !isSufficient(tokens, i),
+  advice: (tokens, i) => (isSufficient(tokens, i) ? SUFFICIENT_ADVICE : INSUFFICIENT_ADVICE),
+  fix: fixSufficient,
+};
+
 const VERB_RULES = {
   寄せる: {
     advice:
@@ -391,14 +427,8 @@ const VERB_RULES = {
     advice: MISMATCH_ADVICE,
   },
   当たる: { skip: isNaturalHit, advice: hitAdvice },
-  足りる: {
-    skip: (tokens, i) => !isInsufficient(tokens, i),
-    advice: INSUFFICIENT_ADVICE,
-  },
-  足る: {
-    skip: (tokens, i) => !isInsufficient(tokens, i),
-    advice: INSUFFICIENT_ADVICE,
-  },
+  足りる: enoughRule,
+  足る: enoughRule,
 };
 
 /**
