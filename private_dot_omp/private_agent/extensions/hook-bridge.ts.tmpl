@@ -4,6 +4,13 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent"
 
 const TAG = "hook-bridge"
 
+/** The systemMessage a hook shows the user, as Claude Code does in its transcript. */
+function userMessage(out: Outcome | undefined): string | undefined {
+  if (!out || out.code === 2) return undefined
+  const message = parseJson(out.stdout)?.systemMessage
+  return typeof message === "string" && message.trim() ? message : undefined
+}
+
 /** Turns an omp edit payload (sloppy, hashline or apply_patch mode) into a Codex patch whose added lines are the new text. */
 function editPatch(text: string): string {
   const out: string[] = []
