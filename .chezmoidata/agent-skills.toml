@@ -35,7 +35,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "vercel-labs/skills"
-rev = "c6f69c631292444cc541ac6d91e2226b0ff247da"
+rev = "97dc068369c333513f644050f39315cb745d73d4"
 prefix = "skills"
 names = ["find-skills"]
 agents = ["claude", "agents"]
@@ -50,7 +50,7 @@ agents = ["claude", "agents"]
 # Needs the `agent-desktop` CLI on PATH.
 [[agent_skills]]
 repo = "vercel-labs/agent-desktop"
-rev = "e0f9adf237f3027f9799e4cc00e83e481758c799"
+rev = "5cea3a7d4a06193191602e34b11f61e2d70ddbd6"
 prefix = "skills"
 names = ["agent-desktop", "agent-desktop-linux", "agent-desktop-macos", "agent-desktop-windows"]
 agents = ["claude", "agents"]
@@ -133,7 +133,7 @@ agents = ["claude", "agents"]
 # Claude Code gets these from the enabled cloudflare@cloudflare plugin, so only the shared store (read by Codex, which has no Claude Code plugin mechanism) needs them materialized.
 [[agent_skills]]
 repo = "cloudflare/skills"
-rev = "a1a43d22585ad23bc4e51dc45dd70be030315939"
+rev = "632f781b4a1f889050af7dbf70e83375135ba1ad"
 prefix = "skills"
 names = [
   "agents-sdk",
@@ -175,7 +175,7 @@ agents = ["claude", "agents"]
 # SKILL.md sits at the repo root, so there is no per-skill subdirectory.
 [[agent_skills]]
 repo = "kajisho5/ffmpeg-skill"
-rev = "041d3f3a8ef97c76a248ea68db72eff2271f3cf9"
+rev = "738ed63beeaa54e8769c7e771afd0d796ee2ab27"
 prefix = ""
 names = ["ffmpeg-skill"]
 agents = ["claude", "agents"]
