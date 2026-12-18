@@ -54,9 +54,10 @@ async function load(file) {
   (await import(file)).default(pi);
   return { handlers, sent };
 }
-const notified = [];
 function context(cwd, { confirm, hasUI = true } = {}) {
+  const notified = [];
   return {
+    notified,
     cwd,
     hasUI,
     ui: { confirm: async () => confirm, notify: (message, type) => notified.push({ message, type }) },
@@ -95,9 +96,34 @@ for (const [expected, toolName, input, reason] of cases) {
 }
 console.log(`${cases.length - failures}/${cases.length} guard cases passed`);
 
+// No HEAD: the async watcher exits before querying GitHub.
 const repo = path.join(tmp, "repo");
 assert.equal(Bun.spawnSync(["git", "init", "-q", "-b", "main", repo]).exitCode, 0);
 assert.equal(Bun.spawnSync(["git", "-C", repo, "remote", "add", "origin", "git@office:org/repo.git"]).exitCode, 0);
+const pushOutput = "To https://github.com/org/repo.git\n   abc1234..def5678  main -> main";
+for (const [language, code, text, isError, expected] of [
+  ["py", `print(sh('git push'))`, pushOutput, false, true],
+  ["js", `await sh("git push origin main")`, "", false, false],
+  ["js", `await sh("git push upstream main")`, "", false, false],
+  ["js", "await sh`git push`", pushOutput, false, true],
+  ["js", `if (false) await sh("git push")`, "", false, false],
+  ["js", `// await sh("git push")`, "", false, false],
+  ["py", `# sh("git push")`, "", false, false],
+  ["py", "print(sh(command))", pushOutput, false, true],
+  ["py", `print("git push")`, "", false, false],
+  ["py", `sh("git push --dry-run")`, pushOutput, false, false],
+  ["js", `await sh("git push")`, "Everything up-to-date", false, false],
+  ["py", `sh("git push")`, "rejected", true, false],
+]) {
+  const result = await handlers.tool_result(
+    { toolName: "eval", input: { language, code }, content: [{ type: "text", text }], isError },
+    context(repo),
+  );
+  assert.equal(Boolean(result?.additionalContext?.includes("watching CI")), expected, code);
+}
+handlers.session_shutdown();
+console.log("OK   eval push notices and skipped pushes");
+
 const git = (...args) => {
   const result = Bun.spawnSync(["git", "-C", repo, ...args]);
   assert.equal(result.exitCode, 0, result.stderr.toString());
@@ -234,7 +260,7 @@ const posted = await fixture.handlers.tool_result(
 const payload = JSON.parse(posted.additionalContext);
 assert.deepEqual(payload.tool_input, { command: "git push", run_in_background: false });
 assert.deepEqual(payload.tool_response, { stdout: "pushed", stderr: "" });
-assert.deepEqual(notified, [{ message: "shown", type: "info" }]);
+assert.deepEqual(ctx.notified, [{ message: "shown", type: "info" }]);
 for (let i = 0; i < 100 && fixture.sent.length === 0; i++) await Bun.sleep(50);
 assert.deepEqual(fixture.sent, [
   { message: { customType: "hook-bridge", content: "woken: git push", display: true }, options: { triggerTurn: true, deliverAs: "aside" } },

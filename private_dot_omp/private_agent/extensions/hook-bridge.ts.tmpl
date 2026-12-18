@@ -68,6 +68,18 @@ function claudeInput(tool: string, input: Record<string, unknown>): [string, Rec
   return mcp ? [mcp, input] : undefined
 }
 
+// Only forward shell pushes to the watcher, never the entire eval program.
+function evalPush(code: string, output: string): string | undefined {
+  // Cell source also contains comments and branches that never ran.
+  if (!/^To \S+\r?\n[ +*]\s*(?:[a-f0-9]+\.{2,3}[a-f0-9]+|\[new branch\])\s+\S+ -> \S+/m.test(output)) return
+  const calls = code.matchAll(/\bsh\s*(?:\(\s*(['"])(.*?)\1|`([^`]+)`)/gs)
+  for (const [, , literal, template] of calls) {
+    const command = literal ?? template
+    if (/(?:^|[;&|\n])\s*git\s+(?:-C\s+\S+\s+)?push(?:\s|$)/.test(command)) return command
+  }
+  if (/\bsh\s*[(`]/.test(code)) return "git push"
+}
+
 export default function (pi: ExtensionAPI) {
   const hooks = resolveHooks(TAG)
   if (hooks.length === 0) return
@@ -99,10 +111,12 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("tool_result", async (event, ctx) => {
     if (event.isError) return
-    const claude = claudeInput(event.toolName, event.input)
+    const isEval = event.toolName === "eval"
+    const command = isEval && evalPush(event.input.code as string, textOf(event.content))
+    const claude = command ? claudeInput("bash", { command }) : claudeInput(event.toolName, event.input)
     if (!claude) return
     const [toolName, toolInput] = claude
-    const selected = hooksFor(hooks, "PostToolUse", toolName)
+    const selected = hooksFor(hooks, "PostToolUse", toolName).filter((hook) => !isEval || hook.file === "watch-github.sh")
     if (selected.length === 0) return
     const details = event.details as { async?: { state?: string } } | undefined
     const payload = JSON.stringify({
