@@ -58,8 +58,7 @@ fi
 if [[ "$COMMAND" =~ $RE_PUSH ]]; then
     args=" ${BASH_REMATCH[6]} "
     [[ -n "${BASH_REMATCH[5]}" ]] && { DIR=${BASH_REMATCH[5]}; absolute "$DIR" || DIR="$CWD/$DIR"; }
-    if [[ ! "$args" =~ [[:space:]](-n|--dry-run|-d|--delete|--tags|--mirror)[[:space:]] && ! "$args" =~ [[:space:]]:[^[:space:]] && "$OUTPUT" != *"Everything up-to-date"* ]] \
-        && git -C "$DIR" remote -v 2>/dev/null | grep -qi github; then
+    if [[ ! "$args" =~ [[:space:]](-n|--dry-run|-d|--delete|--tags|--mirror)[[:space:]] && ! "$args" =~ [[:space:]]:[^[:space:]] && "$OUTPUT" != *"Everything up-to-date"* ]]; then
         KIND=ci
     fi
 elif [[ "$COMMAND" =~ $RE_REPLY ]]; then
@@ -83,7 +82,10 @@ elif [[ "$COMMAND" =~ $RE_PR_CMD ]]; then
         KIND=review
         if [[ "$args" =~ ^[[:space:]]+([^-[:space:]][^[:space:]]*) ]]; then
             PR=${BASH_REMATCH[1]}
-            [[ "$PR" =~ /pull/([0-9]+) ]] && PR=${BASH_REMATCH[1]}
+            if [[ "$PR" =~ github\.com/([^/]+/[^/]+)/pull/([0-9]+) ]]; then
+                REPO=${BASH_REMATCH[1]}
+                PR=${BASH_REMATCH[2]}
+            fi
         fi
     fi
 fi
@@ -95,6 +97,63 @@ if [[ "$KIND" == review ]]; then
     elif [[ "$COMMAND" =~ (-R|--repo)[[:space:]=]+([^[:space:]]+) ]]; then
         REPO=${BASH_REMATCH[2]}
     fi
+fi
+
+ssh_target=()
+resolve_remote() {
+    local host config
+    if [[ "$1" =~ ^https://github\.com/([^/[:space:]]+/[^/[:space:]]+)/?$ ]]; then
+        remote_repo=${BASH_REMATCH[1]%.git}
+        return 0
+    elif [[ "$1" =~ ^ssh://(git@)?([a-zA-Z0-9_.-]+)(:[0-9]+)?/([^/[:space:]]+/[^/[:space:]]+)/?$ ]]; then
+        host=${BASH_REMATCH[2]}
+        remote_repo=${BASH_REMATCH[4]%.git}
+        [[ -z "${BASH_REMATCH[3]}" ]] || ssh_target=(-p "${BASH_REMATCH[3]#:}")
+    elif [[ "$1" =~ ^(git@)?([a-zA-Z0-9_.-]+):([^/[:space:]]+/[^/[:space:]]+)/?$ ]]; then
+        host=${BASH_REMATCH[2]}
+        remote_repo=${BASH_REMATCH[3]%.git}
+    else
+        return 1
+    fi
+    ssh_target+=("git@$host")
+    config=$(ssh -G "${ssh_target[@]}" 2>/dev/null) || return 1
+    grep -Eiq '^hostname (ssh\.)?github\.com$' <<<"$config"
+}
+
+push_url() {
+    local name head
+    local -a words
+    read -ra words <<<"$1"
+    set -- "${words[@]}"
+    while (($#)); do
+        case "$1" in
+            --repo=*) name=${1#--repo=}; break ;;
+            -o|--push-option|--receive-pack|--exec) shift ;;
+            -*) ;;
+            *) name=$1; break ;;
+        esac
+        shift
+    done
+    if [[ -z "$name" ]]; then
+        head=$(git symbolic-ref --short -q HEAD)
+        name=$(git config --get "branch.$head.pushRemote" ||
+            git config --get remote.pushDefault ||
+            git config --get "branch.$head.remote" || echo origin)
+    fi
+    name=${name#["$SQ$DQ"]}
+    name=${name%["$SQ$DQ"]}
+    git remote get-url --push -- "$name" 2>/dev/null || printf '%s\n' "$name"
+}
+
+cd "$DIR" 2>/dev/null || exit 0
+if [[ "$KIND" == ci ]]; then
+    if [[ "$OUTPUT" =~ (^|$'\n')To[[:space:]]+([^[:space:]]+) ]]; then
+        remote=${BASH_REMATCH[2]}
+    else
+        remote=$(push_url "$args")
+    fi
+    resolve_remote "$remote" || exit 0
+    REPO=$remote_repo
 fi
 
 if [[ -n "$WATCH_GITHUB_DRY_RUN" ]]; then
@@ -119,8 +178,6 @@ if [[ "$1" == notice ]]; then
     exit 0
 fi
 
-cd "$DIR" 2>/dev/null || exit 0
-
 # Only the newest watch per session and branch or PR keeps running.
 STATE_DIR="${TMPDIR:-/tmp}/claude-watch-github"
 mkdir -p "$STATE_DIR"
@@ -135,6 +192,43 @@ wake() {
     exit 2
 }
 
+# Use Git's identity without executing a repository-supplied shell command.
+git_identity() {
+    local cmd
+    local -a words
+    cmd=${GIT_SSH_COMMAND-$(git config --get core.sshCommand)}
+    [[ -n "$cmd" ]] || return 0
+    [[ "$cmd" != *$'\n'* ]] || return 1
+    read -ra words <<<"$cmd"
+    [[ "${words[0]##*/}" == ssh ]] || return 1
+    set -- "${words[@]:1}"
+    while (($#)); do
+        case "$1" in
+            -i) [[ -n "$2" ]] || return 1 ;;
+            -o) [[ "$2" =~ ^(IdentitiesOnly=(yes|no)|IdentityFile=.+)$ ]] || return 1 ;;
+            *) return 1 ;;
+        esac
+        identity+=("$1" "$2")
+        shift 2
+    done
+}
+
+# GitHub identifies the authenticated user in its greeting and exits 1 (no shell).
+select_account() {
+    local greeting account
+    local -a identity=()
+    [[ -z "$GH_TOKEN" && -z "$GITHUB_TOKEN" && ${#ssh_target[@]} -gt 0 ]] || return 0
+    git_identity || wake "[watch-github] Unsupported Git SSH command for $remote_repo."
+    greeting=$(ssh -T -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes \
+        -o ClearAllForwardings=yes -o RemoteCommand=none "${identity[@]}" "${ssh_target[@]}" </dev/null 2>&1)
+    [[ "$greeting" =~ (^|$'\n')Hi[[:space:]]([a-zA-Z0-9_-]+)! ]] ||
+        wake "[watch-github] Cannot identify the GitHub account via SSH for $remote_repo."
+    account=${BASH_REMATCH[2]}
+    watch_token=$(command gh auth token --hostname github.com --user "$account" 2>/dev/null) ||
+        wake "[watch-github] Cannot read GitHub credentials for $account."
+    gh() { GH_HOST=github.com GH_TOKEN="$watch_token" command gh "$@"; }
+}
+
 watch_ci() {
     local src="" dst="" sha branch checks total pending failed lines stable=0
     if [[ "$OUTPUT" =~ $RE_ARROW ]]; then
@@ -143,11 +237,7 @@ watch_ci() {
     fi
     sha=$(git rev-parse -q --verify "${src:-HEAD}^{commit}" 2>/dev/null || git rev-parse HEAD 2>/dev/null) || exit 0
     branch=${dst:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null)}
-    if [[ "$OUTPUT" =~ To[[:space:]]+(https://github\.com/|ssh://git@github\.com/|git@github\.com:)([^/[:space:]]+/[^/[:space:]]+) ]]; then
-        REPO=${BASH_REMATCH[2]%.git}
-    else
-        REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || exit 0
-    fi
+    select_account
     claim "ci $REPO $branch"
 
     local start=$SECONDS pushed
@@ -287,6 +377,10 @@ fetch_activity() {
 if [[ "$KIND" == ci ]]; then
     watch_ci
 else
+    origin=$(git remote get-url origin 2>/dev/null)
+    if resolve_remote "$origin" && [[ -z "$REPO" || "$REPO" == "$remote_repo" ]]; then
+        select_account
+    fi
     watch_review
 fi
 exit 0

@@ -95,6 +95,79 @@ for (const [expected, toolName, input, reason] of cases) {
 }
 console.log(`${cases.length - failures}/${cases.length} guard cases passed`);
 
+const repo = path.join(tmp, "repo");
+assert.equal(Bun.spawnSync(["git", "init", "-q", "-b", "main", repo]).exitCode, 0);
+assert.equal(Bun.spawnSync(["git", "-C", repo, "remote", "add", "origin", "git@office:org/repo.git"]).exitCode, 0);
+const git = (...args) => {
+  const result = Bun.spawnSync(["git", "-C", repo, ...args]);
+  assert.equal(result.exitCode, 0, result.stderr.toString());
+};
+git("remote", "add", "upstream", "ssh://git@github.com-misleading:22/other/private.git");
+git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "--no-gpg-sign", "--allow-empty", "-qm", "test");
+const sshOutput = "To office:org/repo.git\n   abc1234..def5678  main -> main";
+fs.writeFileSync(path.join(tmp, "ssh"), `#!/bin/bash
+case "\${!#}" in
+  git@office) user=work ;;
+  git@github.com-misleading) user=other ;;
+  *) echo "hostname example.org"; exit 0 ;;
+esac
+if [[ "$1" == -G ]]; then echo "hostname github.com"; exit 0; fi
+[[ " $* " == *" -i /keys/project -o IdentitiesOnly=yes "* ]] && user=project
+[[ "$1" == -T && -z "$FAIL_SSH" ]] && echo "Hi $user! You've successfully authenticated, but GitHub does not provide shell access." >&2
+exit 1
+`, { mode: 0o755 });
+fs.writeFileSync(path.join(tmp, "gh"), `#!/bin/bash
+echo "\${GH_TOKEN:-\${GITHUB_TOKEN:-active}} $*" >> "$GH_LOG"
+case "$1 $2" in
+  "auth token") [[ -z "$FAIL_AUTH" ]] || exit 1; echo "token-\${!#}" ;;
+  "api user") echo me ;;
+  *check-runs*) echo '{"check_runs":[{"name":"build","status":"completed","conclusion":"success"}]}' ;;
+  *status*) echo '{"statuses":[]}' ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+const log = path.join(tmp, "gh.log");
+function watch(command, stdout = "", extra = {}, expectedExit = command.startsWith("git") ? 2 : 0) {
+  fs.writeFileSync(log, "");
+  const input = { cwd: repo, tool_name: "Bash", tool_input: { command }, tool_response: { stdout } };
+  const result = Bun.spawnSync(["bash", path.join(hookDir, "watch-github.sh")], {
+    stdin: Buffer.from(JSON.stringify(input)),
+    env: {
+      ...process.env, PATH: `${tmp}:${process.env.PATH}`, TMPDIR: tmp, GH_TOKEN: "", GITHUB_TOKEN: "",
+      WATCH_GITHUB_CI_INTERVAL: "0", WATCH_GITHUB_REVIEW_TIMEOUT: "0", GH_LOG: log, ...extra,
+    },
+    timeout: 3000,
+  });
+  assert.equal(result.exitCode, expectedExit, result.stderr.toString());
+  return fs.readFileSync(log, "utf8") + result.stderr.toString();
+}
+assert.match(watch("git push upstream main"), /token-other api repos\/other\/private\/commits/);
+git("config", "remote.pushDefault", "upstream");
+assert.match(watch("git push"), /token-other api repos\/other\/private\/commits/);
+assert.match(watch("git push origin main"), /token-work api repos\/org\/repo\/commits/);
+assert.match(watch("git push", sshOutput), /token-work api repos\/org\/repo\/commits/);
+git("config", "branch.main.pushRemote", "origin");
+assert.match(watch("git push"), /token-work api repos\/org\/repo\/commits/);
+for (const key of ["GH_TOKEN", "GITHUB_TOKEN"]) {
+  assert.match(watch("git push", sshOutput, { [key]: "provided", FAIL_AUTH: "1", FAIL_SSH: "1" }), /provided api repos\/org\/repo/);
+}
+assert.match(watch("git push", sshOutput, { FAIL_SSH: "1" }), /Cannot identify the GitHub account/);
+assert.equal(watch("git push", "To elsewhere:org/repo.git", {}, 0), "");
+assert.match(watch("git push", "To https://github.com/org/repo.git"), /active api repos\/org\/repo/);
+assert.match(watch("git push", sshOutput, { FAIL_AUTH: "1" }), /Cannot read GitHub credentials for work/);
+assert.match(watch("gh pr comment 123 -R org/repo -b ok"), /token-work api user/);
+assert.match(watch("gh pr comment 123 -R other/private -b ok"), /active api user/);
+assert.match(watch("gh pr comment https://github.com/other/private/pull/123 -b ok"), /active api user/);
+assert.match(watch("gh api repos/other/private/issues/123/comments -f body=ok"), /active api user/);
+git("config", "core.sshCommand", "ssh -i /keys/project -o IdentitiesOnly=yes");
+assert.match(watch("git push", sshOutput), /token-project api repos\/org\/repo\/commits/);
+assert.match(watch("gh pr comment 123 -R org/repo -b ok"), /token-project api user/);
+assert.match(watch("git push", sshOutput, { GIT_SSH_COMMAND: "ssh" }), /token-work api repos\/org\/repo/);
+git("config", "core.sshCommand", "ssh -o ProxyCommand=invalid");
+assert.match(watch("git push", sshOutput), /Unsupported Git SSH command/);
+git("config", "--unset", "core.sshCommand");
+console.log("OK   GitHub watcher remote and account selection");
+
 // Deterministic hooks check the exact payloads and how each answer is applied.
 fs.writeFileSync(path.join(hookDir, "fixture.js"), `
 const input = await Bun.stdin.json();
