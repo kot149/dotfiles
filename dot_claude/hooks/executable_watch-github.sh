@@ -3,7 +3,7 @@
 #
 # PostToolUse on Bash, registered twice:
 #   `notice`: synchronous. Tells Claude a watch is running, so it does not poll GitHub itself.
-#   no argument (asyncRewake): after `git push`, poll the pushed commit's check runs and commit statuses until all finish. After a review-thread reply, a PR comment or a review request, poll the PR for comments and reviews by others. CodeRabbit counts as another reviewer: its comments, and its check run finishing, wake Claude after a PR action, and after a push, its new comments, or the reason it did not review, are added to the CI result. Exit 2 with a summary on stderr to wake Claude. A newer watch of the same branch or PR ends the older one.
+#   no argument (asyncRewake): after `git push`, poll the pushed commit's check runs and commit statuses, and wake Claude as soon as one fails, or once all pass. After a review-thread reply, a PR comment or a review request, poll the PR for comments and reviews by others. CodeRabbit counts as another reviewer: its comments, and its check run finishing, wake Claude after a PR action, and after a push, its new comments, or the reason it did not review, are added to the CI result. Exit 2 with a summary on stderr to wake Claude. A newer watch of the same branch or PR ends the older one.
 # WATCH_GITHUB_DRY_RUN=1 prints the detected watch instead of running it.
 
 CI_TIMEOUT=${WATCH_GITHUB_CI_TIMEOUT:-3600}
@@ -165,6 +165,14 @@ watch_ci() {
             ((SECONDS - start > CI_APPEAR)) && wake "[watch-github] No CI checks appeared for $REPO@${sha:0:7} ($branch) within ${CI_APPEAR}s after the push."
             continue
         fi
+        failed=$(jq '[.[] | select(.state == "fail")] | length' <<<"$checks")
+        if ((failed > 0)); then
+            lines=$(jq -r '.[] | select(.state == "fail") | "- \(.name): \(.conclusion) \(.url // "")"' <<<"$checks")
+            if ((pending > 0)); then
+                lines+="${NL}Still running, no longer watched:$NL$(jq -r '.[] | select(.state == "pending") | "- \(.name) \(.url // "")"' <<<"$checks")"
+            fi
+            wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) failed: $failed of $total checks.$NL$lines${NL}Look into the failed logs (e.g. gh run view --log-failed) before reporting to the user.$(coderabbit_note "$checks" "$branch" "$pushed")"
+        fi
         if ((pending > 0)); then
             stable=0
             if ((SECONDS - start > CI_TIMEOUT)); then
@@ -178,12 +186,7 @@ watch_ci() {
             stable=$total
             continue
         fi
-        failed=$(jq '[.[] | select(.state == "fail")] | length' <<<"$checks")
-        if ((failed == 0)); then
-            wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) passed: $total checks.$(coderabbit_note "$checks" "$branch" "$pushed")"
-        fi
-        lines=$(jq -r '.[] | select(.state == "fail") | "- \(.name): \(.conclusion) \(.url // "")"' <<<"$checks")
-        wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) failed: $failed of $total checks.$NL$lines${NL}Look into the failed logs (e.g. gh run view --log-failed) before reporting to the user.$(coderabbit_note "$checks" "$branch" "$pushed")"
+        wake "[watch-github] CI for $REPO@${sha:0:7} ($branch) passed: $total checks.$(coderabbit_note "$checks" "$branch" "$pushed")"
     done
 }
 
