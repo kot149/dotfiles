@@ -92,4 +92,26 @@ EOF
 git push -q origin main
 expect_block 'pre-push: blocked identity' git push origin bad:main
 expect_block 'pre-push: blocked identity' git push origin bad:topic
+
+outside="$HOME/outside.git"
+git init -q --bare -b main "$outside"
+git remote set-url origin "$outside"
+git hook run pre-commit
+git config --file "$policy" guard.outsideBlockedName Allowed
+git config --file "$policy" guard.outsideBlockedEmail allowed@example.test
+expect_block GIT_AUTHOR_IDENT git hook run pre-commit
+git config user.name Blocked
+git hook run pre-commit
+GIT_COMMITTER_EMAIL=allowed@example.test expect_block GIT_COMMITTER_IDENT git hook run pre-commit
+git remote set-url origin git@github.com-work:example-org/test.git
+GIT_AUTHOR_NAME=Allowed GIT_COMMITTER_NAME=Allowed git hook run pre-commit
+expect_block 'pre-push: blocked identity' git push "$outside" main
+git fast-import --quiet <<'EOF'
+commit refs/heads/outside
+committer Blocked <blocked@example.test> 1700000002 +0000
+data 4
+test
+
+EOF
+git push -q "$outside" outside:main
 echo 'Git identity hooks passed'

@@ -14,8 +14,17 @@ setting() {
 }
 
 owner=$(setting owner) || exit 1
-blocked_name=$(setting blockedName) || exit 1
-blocked_email=$(setting blockedEmail) || exit 1
+
+select_blocked_identity() {
+	if "$@"; then
+		blocked_name=$(setting blockedName) || exit 1
+		blocked_email=$(setting blockedEmail) || exit 1
+	else
+		git config --file "$policy" --get-regexp '^guard\.outsideblocked(name|email)$' >/dev/null || return 1
+		blocked_name=$(setting outsideBlockedName) || exit 1
+		blocked_email=$(setting outsideBlockedEmail) || exit 1
+	fi
+}
 
 normalize_path() {
 	if command -v cygpath >/dev/null; then

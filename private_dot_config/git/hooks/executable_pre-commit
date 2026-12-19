@@ -17,7 +17,7 @@ EOF
 	return 1
 }
 
-if [ -e "$policy" ] && protected_repo; then
+if [ -e "$policy" ] && select_blocked_identity protected_repo; then
 	for key in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
 		ident=$(git var "$key")
 		ident=$(printf '%s' "$ident" | tr '[:upper:]' '[:lower:]')

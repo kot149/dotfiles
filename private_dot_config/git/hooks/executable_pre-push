@@ -3,7 +3,7 @@ set -eu
 # shellcheck source=identity-guard.sh
 . "$(dirname "$0")/identity-guard.sh"
 
-[ -e "$policy" ] && protected_url "$2" || exit 0
+[ -e "$policy" ] && select_blocked_identity protected_url "$2" || exit 0
 export GIT_NO_REPLACE_OBJECTS=1
 revisions=''
 new_ref=0
