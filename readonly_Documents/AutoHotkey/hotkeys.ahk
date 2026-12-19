@@ -83,12 +83,17 @@ NumLock::Send("{VKF3}")
 ; -------------------------------------------------
 #Include lib\IMEv2\IMEv2.ahk
 $vk16::IME_SET(1) ; LANG1
-$vk1A::IME_SET(0) ; LANG2
+
+; Keep LANG2 out of apps and let Mozkey commit pending text before switching off.
+$vk1A::{
+	if IME_GET()
+		SendInput("{vkF3sc029}")
+}
 
 capslock_timestamp := -1
 vkf0:: ; CapsLock on JIS keyboards
-vkf3:: ; Hankaku/Zenkaku
-vkf4:: ; Hankaku/Zenkaku
+$vkf3:: ; Hankaku/Zenkaku
+$vkf4:: ; Hankaku/Zenkaku
 CapsLock::{
 	global capslock_timestamp
 	if A_TickCount - capslock_timestamp > 300 {
