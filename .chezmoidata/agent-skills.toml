@@ -175,7 +175,7 @@ agents = ["claude", "agents"]
 # SKILL.md sits at the repo root, so there is no per-skill subdirectory.
 [[agent_skills]]
 repo = "kajisho5/ffmpeg-skill"
-rev = "cd9c68ee7a0195c87a39a3770a85894a907813b5"
+rev = "1a583603e7e6b04379d3874a8d55eafb341bb3ad"
 prefix = ""
 names = ["ffmpeg-skill"]
 agents = ["claude", "agents"]
