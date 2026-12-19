@@ -68,16 +68,43 @@ function claudeInput(tool: string, input: Record<string, unknown>): [string, Rec
   return mcp ? [mcp, input] : undefined
 }
 
-// Only forward shell pushes to the watcher, never the entire eval program.
-function evalPush(code: string, output: string): string | undefined {
-  // Cell source also contains comments and branches that never ran.
-  if (!/^To \S+\r?\n[ +*]\s*(?:[a-f0-9]+\.{2,3}[a-f0-9]+|\[new branch\])\s+\S+ -> \S+/m.test(output)) return
-  const calls = code.matchAll(/\bsh\s*(?:\(\s*(['"])(.*?)\1|`([^`]+)`)/gs)
-  for (const [, , literal, template] of calls) {
-    const command = literal ?? template
-    if (/(?:^|[;&|\n])\s*git\s+(?:-C\s+\S+\s+)?push(?:\s|$)/.test(command)) return command
+// A helper defined in an earlier eval cell can hide both the push and its -C argument.
+function pushDirectory(cwd: string, remote: string, revision: string): string | undefined {
+  const git = (dir: string, ...args: string[]) => {
+    const result = Bun.spawnSync(["git", "-C", dir, ...args], { stderr: "ignore" })
+    return result.exitCode === 0 ? result.stdout.toString().trimEnd() : ""
   }
-  if (/\bsh\s*[(`]/.test(code)) return "git push"
+  const matches = (dir: string) => {
+    const url = git(dir, "remote", "get-url", "--push", "origin")
+    return url && url.replace(/^git@/, "") === remote.replace(/^git@/, "") &&
+      git(dir, "rev-parse", "--verify", "--end-of-options", `${revision}^{commit}`)
+  }
+  if (matches(cwd)) return cwd
+  const root = git(cwd, "rev-parse", "--show-toplevel")
+  if (!root || !existsSync(path.join(root, ".gitmodules"))) return
+  for (const entry of git(root, "config", "-z", "-f", ".gitmodules", "--get-regexp", "^submodule\\..*\\.path$").split("\0")) {
+    const dir = path.resolve(root, entry.slice(entry.indexOf("\n") + 1))
+    if (dir.startsWith(root + path.sep) && existsSync(path.join(dir, ".git")) && matches(dir)) return dir
+  }
+}
+
+function pushReports(code: string, output: string, cwd: string, isEval: boolean) {
+  if (!output.includes("To ") || (!isEval && !/\bgit\s+(?:-C\s+\S+\s+)?push\b/.test(code))) return []
+  const reports = [...output.matchAll(/^To (\S+)\r?\n[ \t]*[+*]?[ \t]+(?:[a-f0-9]+\.{2,3}([a-f0-9]+)|\[new branch\])[ \t]+(\S+) -> \S+.*$/gm)]
+  if (!reports.length) return []
+  const commands = isEval
+    ? Array.from(code.matchAll(/\bsh\s*(?:\(\s*)?(['"`])(.*?)\1/gs), (match) => match[2])
+    : [code]
+  const pushes = commands.filter((command) => /(?:^|[;&|(\n])\s*(?:rtk\s+(?:proxy\s+)?)?git\s+(?:-C\s+\S+\s+)?push(?:\s|$)/.test(command))
+  return reports.flatMap(([text, remote, sha, src], index) => {
+    const command = pushes[index]
+    if (reports.length === 1 && command && !/-C\s+["']?\$/.test(command)) return [{ cwd, command, text }]
+    if (command && /\bgit\s+(?:-C\s+\S+\s+)?push\s+(?:[^;&|\n]*\s)?(?:--dry-run|-n)(?=\s|[;&|]|$)/.test(command)) return []
+    const dir = pushDirectory(cwd, remote, sha ?? src)
+    if (dir) return [{ cwd: dir, command: "git push", text }]
+    if (reports.length === 1 && isEval && /\bsh\s*[(`]/.test(code)) return [{ cwd, command: "git push", text }]
+    return []
+  })
 }
 
 export default function (pi: ExtensionAPI) {
@@ -112,26 +139,44 @@ export default function (pi: ExtensionAPI) {
   pi.on("tool_result", async (event, ctx) => {
     if (event.isError) return
     const isEval = event.toolName === "eval"
-    const command = isEval && evalPush(event.input.code as string, textOf(event.content))
-    const claude = command ? claudeInput("bash", { command }) : claudeInput(event.toolName, event.input)
+    const claude = isEval ? ["Bash", {}] as const : claudeInput(event.toolName, event.input)
     if (!claude) return
     const [toolName, toolInput] = claude
     const selected = hooksFor(hooks, "PostToolUse", toolName).filter((hook) => !isEval || hook.file === "watch-github.sh")
     if (selected.length === 0) return
+    const stdout = textOf(event.content)
+    const reports = toolName === "Bash"
+      ? pushReports((isEval ? event.input.code : event.input.command) as string, stdout, ctx.cwd, isEval)
+      : []
+    if (isEval && !reports.length) return
     const details = event.details as { async?: { state?: string } } | undefined
-    const payload = JSON.stringify({
+    const payload = (cwd: string, input: Record<string, unknown>, text: string) => JSON.stringify({
       hook_event_name: "PostToolUse",
       session_id: ctx.sessionManager.getSessionId(),
-      cwd: ctx.cwd,
+      cwd,
       tool_name: toolName,
-      tool_input: { ...toolInput, run_in_background: details?.async?.state === "running" },
-      tool_response: { stdout: textOf(event.content), stderr: "" },
+      tool_input: { ...input, run_in_background: details?.async?.state === "running" },
+      tool_response: { stdout: text, stderr: "" },
     })
     const wake = (text: string) =>
       pi.sendMessage({ customType: TAG, content: text, display: true }, { triggerTurn: true, deliverAs: "aside" })
-    for (const hook of selected.filter((h) => h.async)) startAsyncHook(hook, payload, ctx.cwd, TAG, wake)
-    const sync = selected.filter((h) => !h.async)
-    const outcomes = await Promise.all(sync.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))
+    const sync: Promise<Outcome | undefined>[] = []
+    const dispatch = (hooks: Runnable[], cwd: string, input: Record<string, unknown>, text: string) => {
+      if (!hooks.length) return
+      const json = payload(cwd, input, text)
+      for (const hook of hooks) {
+        if (hook.async) startAsyncHook(hook, json, cwd, TAG, wake)
+        else sync.push(runHook(hook, json, cwd, TAG))
+      }
+    }
+    if (reports.length) {
+      const watchers = selected.filter((hook) => hook.file === "watch-github.sh")
+      for (const { cwd, command, text } of reports) dispatch(watchers, cwd, { command }, text)
+      dispatch(selected.filter((hook) => hook.file !== "watch-github.sh"), ctx.cwd, toolInput, stdout)
+    } else {
+      dispatch(selected, ctx.cwd, toolInput, stdout)
+    }
+    const outcomes = await Promise.all(sync)
     if (ctx.hasUI) {
       for (const message of outcomes.map(userMessage)) if (message) ctx.ui.notify(message, "info")
     }
