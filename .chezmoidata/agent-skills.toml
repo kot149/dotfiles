@@ -180,3 +180,10 @@ prefix = ""
 names = ["ffmpeg-skill"]
 agents = ["claude", "agents"]
 flat = true
+
+[[agent_skills]]
+repo = "kot149/monacodiff"
+rev = "b4327f3ce4c2f36464d991e7957b9d41677ba2bc"
+prefix = "skills"
+names = ["monacodiff"]
+agents = ["claude", "agents"]
