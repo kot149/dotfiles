@@ -1,15 +1,21 @@
 ---
 name: commit
-description: Generate a concise, meaningful commit message from staged or unstaged Git changes and optionally create the commit after user confirmation. MUST be invoked for ANY request to create a git commit, including short or implicit ones like "commit", "commit it", "commit this", "コミット", "コミットして", "コミットお願い", "let's commit", or any similar phrasing in English or Japanese. Also use when the user asks for a commit message or wants a message that follows the repository's existing history style. Do NOT call `git commit` directly without first running this skill. Never add co-authored-by lines unless the user explicitly requests them.
+description: Generate commit messages and create or amend Git commits. For amend, reuse the original message without asking unless the user explicitly requests a message change. MUST be invoked for ANY request to create or amend a git commit, including short or implicit ones like "commit", "commit it", "commit this", "コミット", "コミットして", "コミットお願い", "let's commit", or any similar phrasing in English or Japanese. Also use when the user asks for a commit message or wants a message that follows the repository's existing history style. Do NOT call `git commit` directly without first running this skill. Never add co-authored-by lines unless the user explicitly requests them.
 ---
 
 # Commit Message Generator
 
-Generate a concise, meaningful commit message based on the current staged changes.
+## Amending the last commit
+
+For an amend with file changes, follow steps 1 and 2 to inspect the target changes. Stage only the intended files by explicit path if needed. For a message-only amend, skip steps 1 and 2 and staging, and use `--only` to exclude any staged changes.
+
+- **By default, run `git commit --amend --no-edit` without asking.** Preserve the entire original message. Skip user choice, steps 3–8 and Output. Report the amended hash and subject, then stop.
+- If the user explicitly supplies a replacement message, use it verbatim with `git commit --amend -m "<message>"` without asking.
+- If the user explicitly asks to change the message without supplying one, review `git show HEAD` and continue from step 3. When committing the chosen message, use `git commit --amend -m` instead of `git commit -m`.
 
 ## User choice
 
-This skill ends by asking the user to choose one of several commit messages. That step is called **user choice** below. Resolve what it means once, here, before doing anything else:
+When generating a new message, ask the user to choose one of several commit messages. That step is called **user choice** below:
 
 1. Check whether this agent has a selection UI tool, meaning a tool whose purpose is to present labelled options and receive the user's pick (Claude Code: `AskUserQuestion`; other harnesses have their own name, and some have none).
 2. **If such a tool exists, user choice means calling that tool. This is not optional and there is no discretion.** Printing the options as text instead is a failure of this skill, even when the choice feels obvious, even when only one candidate looks viable, and even when the candidates are already written into your reply.
@@ -29,7 +35,7 @@ Never call the tool by name inline in the steps below; just do whatever user cho
        ```
        コミット対象の変更がありません。
        ```
-   - A target file may contain pre-existing changes beyond what this session made (modified by the user or another session before this session). That is fine — the commit includes the full working-tree diff of the target files. Always inspect the full `git diff` output for the target files (step 2) and write the message to cover the combined changes, not just the session delta.
+   - A target file may contain pre-existing changes beyond what this session made (modified by the user or another session before this session). That is fine — the commit includes the full working-tree diff of the target files. Always inspect the full `git diff` output for the target files (step 2) and, when generating a message, cover the combined changes, not just the session delta.
 2. Run `git diff --cached` (or `git diff` if using unstaged) on the target files to inspect the actual diff
 3. Analyze the changes to understand:
    - What was changed (files, functions, logic)
