@@ -305,21 +305,18 @@ tuicr() {
 # monacodiff を Orca のブラウザタブで開き、このターミナルタブを閉じる。ブラウザタブを閉じるとサーバーも止まる。
 orca-monacodiff() {
   setsid -f zsh -fc '
-    o=${ORCA_CLI_COMMAND:-orca}
-    l=$(mktemp) || exit 1
-    monacodiff --no-open "$@" >$l 2>&1 &
-    p=$!
-    until u=$(grep -o "http://127\.0\.0\.1:[0-9]*/" $l); do
-      kill -0 $p 2>/dev/null || { cat $l; rm -f $l; exit 1; }
-      sleep 0.1
-    done
-    rm -f $l
-    g=$("$o" tab create --url "$u" --focus --json | jq -er .result.browserPageId) || { kill $p; exit 1; }
-    exec >/dev/null 2>&1
-    "$o" terminal close --terminal "$ORCA_TERMINAL_HANDLE" --tab
-    while [[ $("$o" tab list --json) == *$g* ]]; do sleep 2; done
-    kill $p
-  ' orca-monacodiff "$@" </dev/null
+    export MONACODIFF_PID=$$
+    exec monacodiff "$@"
+  ' monacodiff --browser '
+    open_tab() {
+      o=${ORCA_CLI_COMMAND:-orca}
+      g=$("$o" tab create --url "$1" --focus --json | jq -er .result.browserPageId) || { kill "$MONACODIFF_PID"; exit 1; }
+      exec >/dev/null 2>&1
+      "$o" terminal close --terminal "$ORCA_TERMINAL_HANDLE" --tab
+      while "$o" tab list --json | grep -Fq "$g"; do sleep 2; done
+      kill "$MONACODIFF_PID"
+    }
+    open_tab' "$@" </dev/null
 }
 
 alias claude-commit='claude --model claude-sonnet-5-5 "/commit"'
