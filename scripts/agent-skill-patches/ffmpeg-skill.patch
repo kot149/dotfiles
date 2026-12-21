@@ -10,12 +10,8 @@
  `--dry-run` (plan, write nothing), `--json` (output, probe, commands), `--json-brief` (status + `summary`),
 --- a/scripts/_contract.py
 +++ b/scripts/_contract.py
-@@ -2512,7 +2512,7 @@ def main() -> int:
-         if args.json:
-             print(json.dumps(d, indent=2, sort_keys=True))
+@@ -2514,3 +2514,3 @@ def main() -> int:
          else:
 -            print(f"ffmpeg-skill {d['version']} (this installed copy; re-run `npx ffmpeg-skill` to refresh it -- copies are not updated automatically)")
 +            print(f"ffmpeg-skill {d['version']} (this installed copy; re-run `bunx ffmpeg-skill` to refresh it -- copies are not updated automatically)")
              print(f"python {d['python']}; ffmpeg {d['ffmpeg'] or 'MISSING'}; ffprobe {d['ffprobe'] or 'MISSING'}")
-             print(f"FFmpeg build license {d['ffmpeg_license'] or 'unknown'}")
-             for name in ("ffmpeg", "ffprobe"):
