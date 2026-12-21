@@ -391,6 +391,12 @@ const enoughRule = {
   fix: fixSufficient,
 };
 
+// 漢字の「揃える」は基本形が別になるので対象外。
+const alignRule = {
+  advice: "「そろえる」→「揃える」と書く (例: 「形式をそろえる」→「形式を揃える」)",
+  fix: (tokens, i) => ({ replacement: tokens[i].surface_form.replace("そろ", "揃") }),
+};
+
 const VERB_RULES = {
   寄せる: {
     advice:
@@ -490,6 +496,8 @@ const VERB_RULES = {
     advice: MISMATCH_ADVICE,
   },
   当たる: { skip: isNaturalHit, advice: hitAdvice },
+  そろえる: alignRule,
+  取りそろえる: alignRule,
   足りる: enoughRule,
   足る: enoughRule,
 };
