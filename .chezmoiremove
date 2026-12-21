@@ -41,6 +41,9 @@
 # opencode guard plugin renamed to hook-bridge.
 .config/opencode/plugins/guards.ts
 
+# codebase-memory-mcp now comes from nixpkgs.
+.config/home-manager/pkgs/codebase-memory-mcp.nix
+
 # A path listed in .chezmoiignore.tmpl never reaches this list: ignoring it
 # drops it from the target state, so chezmoi neither creates nor removes it.
 # An OS-gated target left over from before the gate has to be deleted by hand.
