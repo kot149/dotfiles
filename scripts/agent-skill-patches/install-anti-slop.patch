@@ -1,0 +1,25 @@
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -26,3 +26,3 @@
+    ```bash
+-   node <skill-directory>/scripts/install.mjs
++   bun <skill-directory>/scripts/install.mjs
+    ```
+@@ -37,3 +37,3 @@
+    - If the repository already depends on `oxlint`, read its installed version from the package manager or lockfile and install `@oxlint/plugins` at exactly that version. Pin it exactly rather than by range so future upgrades move both packages together.
+-   - Only when the repository has no `oxlint` dependency, query `npm view oxlint version` and `npm view @oxlint/plugins version`, then install the same current version of both packages.
++   - Only when the repository has no `oxlint` dependency, query `bun info oxlint version` and `bun info @oxlint/plugins version`, then install the same current version of both packages.
+    - `oxlint` is a development dependency. The copied source imports `@oxlint/plugins`, so install it as a development dependency for a local-only plugin.
+--- a/scripts/install.mjs
++++ b/scripts/install.mjs
+@@ -1,2 +1,2 @@
+-#!/usr/bin/env node
++#!/usr/bin/env bun
+ import { cpSync, existsSync, mkdirSync } from "node:fs";
+--- a/assets/anti-slop/vendor/eslint-stylistic/UPSTREAM.md
++++ b/assets/anti-slop/vendor/eslint-stylistic/UPSTREAM.md
+@@ -25,3 +25,3 @@
+
+-Fetch an explicit upstream revision, compare the original rule and types against this revision, and port relevant fixes while retaining the adapters above. Update this record and preserve the license. Run `pnpm check` and `pnpm sync:skill-assets` as required by repository guidance.
++Fetch an explicit upstream revision, compare the original rule and types against this revision, and port relevant fixes while retaining the adapters above. Update this record and preserve the license. Run `bun run check` and `bun run sync:skill-assets` as required by repository guidance.
+

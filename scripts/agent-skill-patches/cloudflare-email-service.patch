@@ -1,0 +1,41 @@
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -26,5 +26,5 @@
+
+-1. **Domain onboarded?** Run `npx wrangler email sending list` to see which domains have email sending enabled. If the domain isn't listed, run `npx wrangler email sending enable userdomain.com` or see [cli-and-mcp.md](references/cli-and-mcp.md) for full setup instructions.
++1. **Domain onboarded?** Run `bunx wrangler email sending list` to see which domains have email sending enabled. If the domain isn't listed, run `bunx wrangler email sending enable userdomain.com` or see [cli-and-mcp.md](references/cli-and-mcp.md) for full setup instructions.
+ 2. **Binding configured?** Look for `send_email` in `wrangler.jsonc` (for Workers)
+-3. **postal-mime installed?** Run `npm ls postal-mime` (only needed for receiving/parsing emails)
++3. **postal-mime installed?** Run `bun --no-install -e 'console.log(require.resolve("postal-mime"))'` (only needed for receiving/parsing emails)
+
+--- a/references/cli-and-mcp.md
++++ b/references/cli-and-mcp.md
+@@ -4,3 +4,3 @@
+
+-For full CLI reference, run `npx wrangler email --help`. For Dashboard setup, see the [getting started docs](https://developers.cloudflare.com/email-service/get-started/index.md).
++For full CLI reference, run `bunx wrangler email --help`. For Dashboard setup, see the [getting started docs](https://developers.cloudflare.com/email-service/get-started/index.md).
+
+@@ -34,4 +34,4 @@
+ ```bash
+-npx wrangler email sending enable yourdomain.com
+-npx wrangler email sending dns get yourdomain.com   # Verify records
++bunx wrangler email sending enable yourdomain.com
++bunx wrangler email sending dns get yourdomain.com   # Verify records
+ ```
+@@ -47,3 +47,3 @@
+ ```bash
+-npx wrangler dev
++bunx wrangler dev
+ ```
+@@ -105,3 +105,3 @@
+ ```bash
+-npx wrangler email sending send \
++bunx wrangler email sending send \
+   --from "agent@yourdomain.com" \
+--- a/references/routing.md
++++ b/references/routing.md
+@@ -23,3 +23,3 @@
+
+-The `message` parameter is a `ForwardableEmailMessage`. Run `npx wrangler types` to get the full type definition. Key properties and methods:
++The `message` parameter is a `ForwardableEmailMessage`. Run `bunx wrangler types` to get the full type definition. Key properties and methods:
+

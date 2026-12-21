@@ -20,7 +20,7 @@ If no scope is provided, do not start broad repository refactoring. Ask the user
 3. Apply behavior-preserving refactors such as extracting helpers, simplifying conditionals, reducing nesting, clarifying names, reorganizing imports, and removing dead code.
 4. Avoid public API changes unless the user explicitly approves them.
 5. Run the project's tests. Detect the command by checking in this order:
-   - `package.json` scripts: `test`, `test:unit`, `test:ci`, run with the package manager the lockfile indicates (`npm` / `yarn` / `pnpm` / `bun`)
+   - `package.json` scripts: `test`, `test:unit`, `test:ci`, run with `bun run <script>`
    - `Makefile`: a `test` target, run as `make test`
    - Language conventions: `pytest`, `go test ./...`, `cargo test`, `rspec`
    - `CLAUDE.md` / `AGENTS.md` / `README.md`: a documented test command

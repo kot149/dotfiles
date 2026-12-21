@@ -10,8 +10,85 @@
  `--dry-run` (plan, write nothing), `--json` (output, probe, commands), `--json-brief` (status + `summary`),
 --- a/scripts/_contract.py
 +++ b/scripts/_contract.py
+@@ -1100,3 +1100,3 @@
+         # requests: cut, trim ...") is a new mapping key to a strict YAML parser and the whole
+-        # frontmatter fails to load (GitHub's renderer reported it; npx skills add and Claude
++        # frontmatter fails to load (GitHub's renderer reported it; bunx skills add and Claude
+         # Code's loader parse it strictly). '' is the only escape inside a YAML single-quoted scalar.
+@@ -1618,3 +1618,3 @@
+     `contract --json`'s `skill.version` reports) -- never fetched from the network or compared
+-    against the latest published release. A copy installed with `npx ffmpeg-skill` is not updated
++    against the latest published release. A copy installed with `bunx ffmpeg-skill` is not updated
+     automatically; re-run the installer to refresh it, then `doctor` again to confirm the version
 @@ -2514,3 +2514,3 @@ def main() -> int:
          else:
 -            print(f"ffmpeg-skill {d['version']} (this installed copy; re-run `npx ffmpeg-skill` to refresh it -- copies are not updated automatically)")
 +            print(f"ffmpeg-skill {d['version']} (this installed copy; re-run `bunx ffmpeg-skill` to refresh it -- copies are not updated automatically)")
              print(f"python {d['python']}; ffmpeg {d['ffmpeg'] or 'MISSING'}; ffprobe {d['ffprobe'] or 'MISSING'}")
+--- a/scripts/_review.py
++++ b/scripts/_review.py
+@@ -4,3 +4,3 @@
+     python3 scripts/_review.py project.json [--result render.json] [-o project.review] [--overwrite]
+-    npx ffmpeg-skill review project.json [--result render.json]
++    bunx ffmpeg-skill review project.json [--result render.json]
+ 
+--- a/bin/install.js
++++ b/bin/install.js
+@@ -1,2 +1,2 @@
+-#!/usr/bin/env node
++#!/usr/bin/env bun
+ /**
+@@ -8,14 +8,14 @@
+  *
+- *   npx ffmpeg-skill                 # Claude Code
+- *   npx ffmpeg-skill --cursor        # Cursor  (~/.cursor/skills/ffmpeg-skill)
+- *   npx ffmpeg-skill --codex         # Codex   (~/.agents/skills/ffmpeg-skill)
+- *   npx ffmpeg-skill --all           # all of the above
+- *   npx ffmpeg-skill --dir ./skills  # custom parent directory
+- *   npx ffmpeg-skill --project       # ./.claude/skills/ffmpeg-skill in the current project
+- *   npx ffmpeg-skill --uninstall     # remove from the selected targets
+- *   npx ffmpeg-skill contract --json # machine-readable execution contract (see docs/contract.md)
+- *   npx ffmpeg-skill doctor [--json] # which required ffmpeg capabilities this machine has
+- *   npx ffmpeg-skill mcp              # stdio MCP server (python3 mcp/server.py); registry clients pass `mcp`
+- *   npx ffmpeg-skill review PROJECT.json [--result RUN.json]  # a review page for a render project (standalone use)
+- *   npx ffmpeg-skill setup           # everything in one command: the skill for every agent found on this
++ *   bunx ffmpeg-skill                 # Claude Code
++ *   bunx ffmpeg-skill --cursor        # Cursor  (~/.cursor/skills/ffmpeg-skill)
++ *   bunx ffmpeg-skill --codex         # Codex   (~/.agents/skills/ffmpeg-skill)
++ *   bunx ffmpeg-skill --all           # all of the above
++ *   bunx ffmpeg-skill --dir ./skills  # custom parent directory
++ *   bunx ffmpeg-skill --project       # ./.claude/skills/ffmpeg-skill in the current project
++ *   bunx ffmpeg-skill --uninstall     # remove from the selected targets
++ *   bunx ffmpeg-skill contract --json # machine-readable execution contract (see docs/contract.md)
++ *   bunx ffmpeg-skill doctor [--json] # which required ffmpeg capabilities this machine has
++ *   bunx ffmpeg-skill mcp             # stdio MCP server (python3 mcp/server.py); registry clients pass `mcp`
++ *   bunx ffmpeg-skill review PROJECT.json [--result RUN.json]  # a review page for a render project (standalone use)
++ *   bunx ffmpeg-skill setup           # everything in one command: the skill for every agent found on this
+  *                                    # machine, FFmpeg through the system package manager when it is
+@@ -23,3 +23,3 @@
+  *
+- * Already installed? re-run `npx ffmpeg-skill` to refresh ~/.claude/skills/ffmpeg-skill
++ * Already installed? re-run `bunx ffmpeg-skill` to refresh ~/.claude/skills/ffmpeg-skill
+  * Copies are not updated automatically.
+@@ -250,3 +250,3 @@
+   }
+-  return { state: 'new_shell', line: 'FFmpeg was installed, but this terminal does not see it yet: open a new terminal and run `npx ffmpeg-skill doctor`.' };
++  return { state: 'new_shell', line: 'FFmpeg was installed, but this terminal does not see it yet: open a new terminal and run `bunx ffmpeg-skill doctor`.' };
+ }
+@@ -457,3 +457,3 @@
+   if (py.missing) {
+-    console.error(`error: could not find a Python 3.10+ interpreter (tried: ${py.candidates.join(', ')}). Install Python 3.10+ and run \`npx ffmpeg-skill doctor\`.`);
++    console.error(`error: could not find a Python 3.10+ interpreter (tried: ${py.candidates.join(', ')}). Install Python 3.10+ and run \`bunx ffmpeg-skill doctor\`.`);
+     process.exit(127);
+@@ -463,3 +463,3 @@
+     ? '\nDone. Ask your agent things like "make this video 60 seconds and add captions".'
+-    : '\nThe skill is installed, but this machine is not ready yet: see the lines above, then run `npx ffmpeg-skill doctor`.');
++    : '\nThe skill is installed, but this machine is not ready yet: see the lines above, then run `bunx ffmpeg-skill doctor`.');
+   process.exit(failed ? 1 : (py.error ? 127 : (py.status == null ? 1 : py.status)));
+--- a/examples/make_demo.sh
++++ b/examples/make_demo.sh
+@@ -10,3 +10,3 @@
+ # per-feature before/after gallery in docs/demos.md, use demos/build.py instead --
+-# that is what `npm run demo` runs now; this script is `npm run demo:pipeline`.
++# that is what `bun run demo` runs now; this script is `bun run demo:pipeline`.
+ #

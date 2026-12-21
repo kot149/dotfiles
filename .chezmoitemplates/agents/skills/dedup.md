@@ -194,7 +194,7 @@ After each finding is fixed, run the project's test command if one exists:
 ```bash
 # Detect test runner
 if [ -f package.json ]; then
-  npm test 2>&1 | tail -20
+  bun run test
 elif [ -f Cargo.toml ]; then
   cargo test 2>&1 | tail -20
 elif [ -f go.mod ]; then

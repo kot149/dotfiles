@@ -1,0 +1,46 @@
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -112,3 +112,3 @@
+
+-Node.js 20.18以降とnpmが使える場合は、Suikoと同じ対象へtextlintのAI文章presetも実行する。プロジェクトのtextlint設定が同じpresetを有効にしている場合は、ロックされた依存関係と既存の許可設定を尊重して、そのプロジェクトの検査コマンドを一度だけ使う。設定されていない場合は、Skillディレクトリを基準に次の同梱スクリプトを使う。
++Bunが使える場合は、Suikoと同じファイルをtextlintのAI文章presetでも検査する。プロジェクトのtextlint設定が同じpresetを有効にしている場合は、ロックされた依存関係と既存の許可設定を尊重して、そのプロジェクトの検査コマンドを一度だけ使う。設定されていない場合は、Skillディレクトリを基準に次の同梱スクリプトを使う。
+
+@@ -118,3 +118,3 @@
+
+-この検査は固定したtextlintとpresetをnpmの一時環境で実行し、プロジェクトの依存関係や設定を変更しない。`--fix`は使わない。終了コード1でもJSONに`messages`があれば検出結果として扱う。Node/npmがない、ネットワークから取得できない、対象形式を処理できないなどJSONを取得できない場合は、理由を一言示してSuikoの検査だけを続ける。textlintの結果は別の検査結果として扱い、Suikoの自然度スコア、baseline、finding件数には加えない。
++同梱スクリプトは一時ディレクトリでバージョンを固定したtextlintとpresetをBunで実行し、プロジェクトの依存関係や設定を変更しない。`--fix`は使わない。終了コード1でもJSONに`messages`があれば検出結果として扱う。Bunがない、ネットワークから取得できない、対象形式を処理できないなどJSONを取得できない場合は、理由を一言示してSuikoの検査だけを続ける。textlintの結果は別の検査結果として扱い、Suikoの自然度スコア、baseline、finding件数には加えない。
+
+--- a/scripts/run-textlint-ai-writing.sh
++++ b/scripts/run-textlint-ai-writing.sh
+@@ -8,4 +8,4 @@
+
+-if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+-    echo "textlint check skipped: Node.js and npm are required" >&2
++if ! command -v bun >/dev/null 2>&1; then
++    echo "textlint check skipped: Bun is required" >&2
+     exit 3
+@@ -13,11 +13,15 @@
+
+-if ! node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 20 || (major === 20 && minor >= 18) ? 0 : 1)'; then
+-    echo "textlint check skipped: Node.js 20.18 or later is required" >&2
+-    exit 3
+-fi
+-
+-exec npm exec --yes \
+-    --package=textlint@15.8.0 \
+-    --package=@textlint-ja/textlint-rule-preset-ai-writing@1.7.0 \
+-    -- textlint \
++# Resolve the preset in isolation without changing the caller's project.
++for file do
++    shift
++    case "$file" in
++        /*) set -- "$@" "$file" ;;
++        *) set -- "$@" "$PWD/$file" ;;
++    esac
++done
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++cd "$work"
++bun add --ignore-scripts --silent textlint@15.8.0 @textlint-ja/textlint-rule-preset-ai-writing@1.7.0 >&2
++bun ./node_modules/.bin/textlint \
+     --no-textlintrc \

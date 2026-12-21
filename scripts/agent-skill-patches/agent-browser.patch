@@ -1,0 +1,7 @@
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -11,3 +11,3 @@
+
+-Install: `npm i -g agent-browser && agent-browser install`
++Install: `bun add -g agent-browser && agent-browser install`
+

@@ -1,0 +1,7 @@
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -72,3 +72,3 @@
+
+-If `/plugin` is not recognized, your Claude Code is out of date. Update it (`npm install -g @anthropic-ai/claude-code@latest`, or `brew upgrade claude-code`) and restart. Other hosts use their own update flow.
++If `/plugin` is not recognized, your Claude Code is out of date. Update it (`bun add -g @anthropic-ai/claude-code@latest`) and restart. Other hosts use their own update flow.
+

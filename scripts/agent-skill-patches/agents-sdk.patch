@@ -1,0 +1,56 @@
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -75,3 +75,3 @@
+ ```bash
+-npm ls agents  # Should show agents package
++bun --no-install -e 'console.log(require.resolve("agents"))'
+ ```
+@@ -80,3 +80,3 @@
+ ```bash
+-npm install agents
++bun add agents
+ ```
+@@ -85,3 +85,3 @@
+ ```bash
+-npm install agents @cloudflare/ai-chat ai @ai-sdk/react
++bun add agents @cloudflare/ai-chat ai @ai-sdk/react
+ ```
+--- a/references/codemode.md
++++ b/references/codemode.md
+@@ -30,3 +30,3 @@
+ ```bash
+-npm install @cloudflare/codemode ai zod
++bun add @cloudflare/codemode ai zod
+ ```
+--- a/references/think.md
++++ b/references/think.md
+@@ -7,3 +7,3 @@
+ ```bash
+-npm install @cloudflare/think
++bun add @cloudflare/think
+ ```
+--- a/references/voice.md
++++ b/references/voice.md
+@@ -7,3 +7,3 @@
+ ```bash
+-npm install @cloudflare/voice
++bun add @cloudflare/voice
+ ```
+--- a/references/configuration.md
++++ b/references/configuration.md
+@@ -56,3 +56,3 @@
+ ```bash
+-npx wrangler types
++bunx wrangler types
+ ```
+--- a/references/webhooks-push.md
++++ b/references/webhooks-push.md
+@@ -22,3 +22,3 @@
+ ```bash
+-npm install web-push
++bun add web-push
+ ```
+@@ -60,2 +60,2 @@
+
+-VAPID keys: generate with `npx web-push generate-vapid-keys`, store as secrets.
++VAPID keys: generate with `bunx web-push generate-vapid-keys`, store as secrets.
