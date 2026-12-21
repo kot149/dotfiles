@@ -689,6 +689,17 @@ const QUIET_ADVICE =
 // 「正典」だけは 正 (接頭詞) + 典 に分かれるので、トークンではなく文字列で拾う。
 const CANON_WORDS = /正典/g;
 
+const FIELD_CHECK_WORDS = /実地(?:での|で|の)?確認/g;
+const FIELD_CHECK_ADVICE =
+  "「実地確認」「実地で確認」→ 何を実行して何を確かめたのかを具体的に書く" +
+  " (例: 「実地確認した」→「`chezmoi apply` を実行し、生成されたファイルに設定が入っていることを確認した」)";
+
+// 表記そのもので拾う語と、その指摘。
+const TEXT_RULES = [
+  [CANON_WORDS, CANON_ADVICE],
+  [FIELD_CHECK_WORDS, FIELD_CHECK_ADVICE],
+];
+
 const PIN_ADVICE =
   "「pinする/される」→「固定する/される」と書く" +
   " (例: 「テストが仕様をpinする」→「テストが仕様を固定し、変わったら落ちるようにする」)";
@@ -893,8 +904,10 @@ function* findMatches(tokens) {
 
 /** 形態素解析を経由せず、表記そのもので拾う語。 */
 function* findTextMatches(text) {
-  for (const match of text.matchAll(CANON_WORDS)) {
-    yield { index: match.index, length: match[0].length, advice: CANON_ADVICE };
+  for (const [pattern, advice] of TEXT_RULES) {
+    for (const match of text.matchAll(pattern)) {
+      yield { index: match.index, length: match[0].length, advice };
+    }
   }
 }
 
