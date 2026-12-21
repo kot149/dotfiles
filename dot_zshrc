@@ -304,7 +304,10 @@ tuicr() {
 
 # monacodiff を Orca のブラウザタブで開き、このターミナルタブを閉じる。ブラウザタブを閉じるとサーバーも止まる。
 orca-monacodiff() {
-  setsid -f zsh -fc '
+  # macOS には setsid コマンドがないので Perl の POSIX::setsid で代用する。
+  local -a detach=(setsid -f)
+  (( $+commands[setsid] )) || detach=(perl -MPOSIX -e 'fork and exit; POSIX::setsid() or die "setsid: $!\n"; exec @ARGV or die "exec: $!\n"')
+  "${detach[@]}" zsh -fc '
     export MONACODIFF_PID=$$
     exec monacodiff "$@"
   ' monacodiff --browser '
