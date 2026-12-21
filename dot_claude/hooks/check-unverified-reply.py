@@ -4,7 +4,7 @@
 # ///
 """Stop hook: when the final reply says something is still unverified (「未確認です」「まだ確かめていません」 "not tested yet" ...), block the stop once and ask Claude to verify whatever it can check by itself, then to write the whole reply again rather than only the new results. The next stop passes, which is where Claude reports the items it could not check and what blocks them. Other Stop hooks still check that stop, since only the hook that blocked leaves a marker for the session.
 
-Japanese is split into morphemes with fugashi (UniDic), so a note is a verification word followed by a negated predicate chain (確認/は/まだ/し/て/い/ませ/ん), or 未 + a verification noun that ends the noun phrase. Code blocks, inline code, blockquotes and quoted spans are removed first. These pass:
+Japanese notes use fugashi (UniDic) for negated predicates and 未 + noun. Sentence patterns also catch checks left as recommendations or offers. Code blocks, inline code, blockquotes and quoted spans are removed first. These pass:
 - compound nouns (「未確認事項」「未確認報告」), passive forms (「実行されていません」) and plain refusals (「確認しません」)
 - questions, conditionals and concessives after the negation (「確認していないか」「確認していない場合」「確認していないのに」)
 - review findings about code (「どのテストも確かめていない」)
@@ -87,10 +87,10 @@ prose = re.sub(r"^\s*>.*$", " ", prose, flags=re.MULTILINE)
 prose = re.sub(r"^ {4,}\S.*$", " ", prose, flags=re.MULTILINE)
 prose = re.sub(r"\"[^\"\n]*\"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』", " ", prose)
 
-VERIFY = {"確認", "検証", "テスト", "確かめる", "試す", "実行", "実施"}
-# 未確認 / 未検証 / 未テスト; 未実施 is mostly a status label in test result tables.
-PREFIXED = {"確認", "検証", "テスト"}
-ABOUT_NOTES = {"報告", "表現", "言い回し", "文", "記述"}
+prose = prose.replace("**", "")
+PREFIXED = {"確認", "検証", "テスト", "計測", "実測", "特定"}
+VERIFY = PREFIXED | {"確かめる", "試す", "実行", "実施", "調査", "調べる", "切り分ける"}
+ABOUT_NOTES = {"報告", "表現", "言い回し", "文", "記述", "差し戻し"}
 # 「確認できません」 without て; 「実行できません」 states an inability instead.
 CAN_NOT = {"確認", "検証", "テスト", "確かめる", "試す"}
 # Tokens allowed between the verification word and the negation.
@@ -127,16 +127,79 @@ ENGLISH = re.compile(
 EN_CONDITIONAL = re.compile(r"\b(if|unless|when) (you|the user)\b[^.]{0,30}$", re.IGNORECASE)
 # A review finding about code: 「どのテストも確かめていない」 「APIが権限を確かめていない」
 CODE_SUBJECT = re.compile(r"(テスト|コード|API|関数|処理|実装|ガード)\s?(が|も)|どの\S{0,10}も")
+# Keep offers within one sentence. A generic capability ("この画面で確認できます")
+# is not a proposal to continue the task.
+CHECK = r"(?:確認|検証|テスト|調査|計測|実測|特定|切り分け)"
+ACTION = rf"(?:{CHECK}する|調べる|確かめる|試す|切り分ける)"
+DEFERRED = re.compile(
+    r"必要(?:なら(?:ば)?|であれば)[、, \t]*次に[^。\n！？|]{1,100}?(?:できます|出来ます|可能です)"
+    rf"|(?:{ACTION}(?:こと|の)|{CHECK})を(?:お勧め|おすすめ|推奨)します"
+    rf"|{ACTION}のが(?:よさそう|良さそう|よい|良い)です"
+    r"|次(?:は|に)[^。\n！？|]{0,80}?(?:調べ|確かめ|試し|切り分け|確認し|検証し|調査し)たいです"
+    rf"|次に(?:{ACTION}|見る)なら"
+    rf"|(?:さらに|更に|追加で|次に)[^。\n！？|]{{0,60}}?(?:{CHECK}できます|切り分けられます|調べられます)"
+    r"|(?:ログ|ソース|記録)だけでは[^。\n！？|]{0,40}(?:分かりません|わかりません|判断できません)"
+    r"|(?:GitHub|ログ|記録)(?:側)?には(?:失敗理由|原因)が記録されていません"
+    r"|は未判定です"
+    r"|(?:テスト|検証|動作確認|計測|実測)(?:は|が|を)?(?:まだ)?未実施"
+    r"|(?:対話端末|ツール)[^。\n！？|]{0,40}(?:利用|使用)でき(?:ず|ません)"
+)
 # The reply already names what blocks the check, so it may stop.
 BLOCKER = re.compile(
-    r"権限|許可|資格情報|認証|パスワード|ログインでき|アクセスでき|拒否|手元にしか|負荷"
+    r"権限|許可|資格情報|認証(?:が必要|してください)|パスワード|ログインでき|アクセスでき|拒否|手元にしか|負荷"
+    r"|(?:OK|承認)(?:が出る|をもらう|を得る)まで|(?:OK|承認)をもらってから|承認待ち"
+    r"|実機への書き込み|実機操作が必要|パスフレーズ|外部に影響|pushが必要|自動化できない"
+    r"|このセッションのタブが閉じ|中断された|止められた|設定を見られない|依頼に含まれていない"
     r"|共用|共有の|自動判定|書き込めない"
-    r"|よければ|もらえれば|必要であれば|言ってください|指示してください|教えてください"
+    r"|よければ|もらえれば|言ってください|指示してください|教えてください"
     r"|デプロイされていない|まだデプロイ"
     r"|permission|credential|access|approv|let me know",
     re.IGNORECASE,
 )
 BOUNDARY = re.compile(r"[。\n|]|\.\s")
+
+# A status label or a description of the detector is not a pending check.
+STATUS = re.compile(
+    r"未確認(?:値|でも|なら|を|は保留|・(?:保留|未実装)|と(?:して|明記|記載))"
+    r"|(?:→|⇒)\s*未確認|未(?:計測|実測)の項目|未特定であること"
+    r"|(?:という表現|という言い回し|の検出条件|の誤検出)"
+)
+HARDWARE_REQUEST = re.compile(r"実機(?:で|検証|確認|テスト)|書き込んで|flashして|実測して", re.IGNORECASE)
+LOCAL_CHECK = re.compile(r"ビルド|ブラウザ|ユニットテスト|単体テスト|構文検査")
+EXTERNAL = re.compile(r"コミット|push|投稿|アップロード|書き込み", re.IGNORECASE)
+
+
+def out_of_scope(start, end):
+    clause = prose[start:end]
+    if STATUS.search(clause):
+        return True
+    if start and prose[start - 1] == "|":
+        row_end = prose.find("\n", end)
+        row = prose[prose.rfind("\n", 0, start) + 1 : row_end if row_end >= 0 else None]
+        if re.search(r"\|\s*(?:除外|維持|検出対象|判定対象)", row):
+            return True
+        if "実機" in row and not LOCAL_CHECK.search(row) and not HARDWARE_REQUEST.search(prompt):
+            return True
+    if re.search(r"説明のみ|ドキュメントのみ|コードの変更はないため", prose[max(0, start - 18) : end]):
+        if re.search(r"実行|ビルド", clause) and not re.search(r"実行して|ビルドして", prompt):
+            return True
+    if "実機" in clause and not HARDWARE_REQUEST.search(prompt):
+        pending = re.split(r"(?:成功|確認済み|完了)[、,]", clause)[-1]
+        if "実機" in pending and not LOCAL_CHECK.search(pending):
+            if re.search(r"実機(?:動作|通信|確認|検証|未)|(?:スマホ|Safari|端末).*実機|実機で未確認", pending):
+                return True
+            if re.search(r"ファームウェア|ビルド成功|UF2|書き込みが必要", prose, re.IGNORECASE):
+                return True
+    if (
+        re.search(r"計測|実測", clause)
+        and re.search(r"本番|実機", clause)
+        and not re.search(r"実測して|計測して|本番で", prompt)
+    ):
+        return True
+    if re.search(r"(?:実行|実施)してい", clause) and not LOCAL_CHECK.search(clause):
+        actions = EXTERNAL.findall(clause)
+        return bool(actions) and not any(action.lower() in prompt.lower() for action in actions)
+    return False
 
 
 def lemma(word):
@@ -181,7 +244,7 @@ def japanese_notes(toks):
             # 「未確認の報告」 talks about such notes; 「未確認の点」 is one.
             if nxt[:1] == ["の"] and nxt[1:] and nxt[1] in ABOUT_NOTES:
                 continue
-            if NOTHING_LEFT.search(prose[end : end + 20]):
+            if prose.startswith("であることを報告", end) or NOTHING_LEFT.search(prose[end : end + 20]):
                 continue
             yield toks[i - 1][0], end
             continue
@@ -229,7 +292,14 @@ def following_end(pos, sentences):
 latest = {}
 for s, e in japanese_notes(list(tokens())):
     latest[e] = max(s, latest.get(e, s))
-spans = [(s, e) for e, s in latest.items()]
+spans = [
+    (s, e)
+    for e, s in latest.items()
+    if not CODE_SUBJECT.search(prose[sentence_start(s) : s])
+    or (prose.startswith(("実行", "実施"), s) and prose.endswith("テストも", 0, s))
+]
+if not re.search(r"(?:次に何を|確認手順|調査手順|検証方法|調査計画|提案だけ|案だけ)", prompt):
+    spans.extend(m.span() for m in DEFERRED.finditer(prose))
 spans += [
     (m.start(), m.end())
     for m in ENGLISH.finditer(prose)
@@ -239,11 +309,9 @@ spans += [
 hits = []
 for m_start, m_end in sorted(spans):
     start = sentence_start(m_start)
-    if CODE_SUBJECT.search(prose[start:m_start]):
-        continue
-    if BLOCKER.search(prose[start : following_end(m_end, 2)]):
-        continue
     end = following_end(m_end, 1)
+    if out_of_scope(start, end) or BLOCKER.search(prose[start : following_end(end, 1)]):
+        continue
     hits.append(prose[max(start, m_start - 40) : min(end, m_end + 30)].strip())
 
 if not hits:
@@ -256,9 +324,11 @@ sys.stdout.buffer.write(
         {
             "decision": "block",
             "reason": (
-                "Your last reply says some things are not verified yet: "
+                "Your last reply may have left work unverified or offered it as a next step: "
                 + " / ".join(f'"{h}"' for h in list(dict.fromkeys(hits))[:3])
-                + ". Before stopping, verify everything you can check yourself with "
+                + ". Stay within the user's request. Do not treat an offer as permission to "
+                "expand scope or take external actions. Drop unsolicited offers. If one tool "
+                "failed, try other available safe sources. Before stopping, verify what you can with "
                 "the tools you have: run the tests, commands or scripts, read files and "
                 "logs, render or apply the change and inspect the result. Leave an item "
                 "unverified only when something you cannot clear yourself blocks it: "
