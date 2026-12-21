@@ -3,13 +3,13 @@
 # Not in nixpkgs. Build phases mirror the flake.nix upstream ships; bumping the version requires refreshing the hash below.
 stdenv.mkDerivation (finalAttrs: {
   pname = "codebase-memory-mcp";
-  version = "0.10.8";
+  version = "0.13.0";
 
   src = fetchFromGitHub {
     owner = "DeusData";
     repo = "codebase-memory-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-lPuayLN6W31zQ45UTQehP+tmoo/UrQJuRsJzi1wZ9Tg=";
+    hash = "sha256-6CSD2sSnqUklUjlt4/u3oY30Dlm+H9P3w+xPY7FIiZQ=";
   };
 
   nativeBuildInputs = [ gnumake ];
