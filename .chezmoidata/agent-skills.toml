@@ -48,14 +48,6 @@ prefix = "skills"
 names = ["agent-desktop", "agent-desktop-linux", "agent-desktop-macos", "agent-desktop-windows"]
 agents = ["claude", "agents"]
 
-# Needs the `ocr` CLI on PATH; it comes from private_dot_config/home-manager/pkgs/open-code-review.nix.
-[[agent_skills]]
-repo = "alibaba/open-code-review"
-rev = "e74f2c6bd4422bd1e12d257d1725bcce1d6b9ddd"
-prefix = "skills"
-names = ["open-code-review-delegate"]
-agents = ["claude", "agents"]
-
 [[agent_skills]]
 repo = "humanlayer/skills"
 rev = "ca7c8088db69e315a8b2deea43820270457f8f3c"

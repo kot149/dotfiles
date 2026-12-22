@@ -9,7 +9,6 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 CODEX_HOME = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-AUTH_DIR = Path(os.environ.get("CLI_PROXY_API_AUTH_DIR", Path.home() / ".cli-proxy-api"))
 CACHE_FILE = Path(os.environ.get("CODEX_WEEKLY_CACHE", Path.home() / ".claude" / "codex-weekly-limit.json"))
 # Window name aliases and the plausible range of limit_window_seconds used as a fallback probe.
 WINDOW_SPECS = (
@@ -30,32 +29,18 @@ def debug(message):
 
 
 def read_auth():
-    configured = os.environ.get("CLI_PROXY_API_AUTH_FILE")
-    if configured:
-        paths = [Path(configured)]
-    else:
-        paths = [CODEX_HOME / "auth.json"] + sorted(AUTH_DIR.glob("codex-*.json"))
-    candidates = []
-    for path in paths:
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if data.get("disabled") is True:
-            continue
-        nested = data.get("tokens") or data.get("token_data") or {}
-        access_token = nested.get("access_token") or data.get("access_token")
-        account_id = nested.get("account_id") or data.get("account_id")
-        if access_token and account_id:
-            candidate = (str(nested.get("last_refresh") or data.get("last_refresh", "")), access_token, account_id)
-            if path == CODEX_HOME / "auth.json":
-                return candidate[1:]
-            candidates.append(candidate)
-    if not candidates:
-        debug("no usable Codex auth file")
+    try:
+        data = json.loads((CODEX_HOME / "auth.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
-    _, access_token, account_id = max(candidates, key=lambda item: item[0])
-    return access_token, account_id
+    if data.get("disabled") is True:
+        return None
+    tokens = data.get("tokens") or data.get("token_data") or {}
+    access_token = tokens.get("access_token") or data.get("access_token")
+    account_id = tokens.get("account_id") or data.get("account_id")
+    if access_token and account_id:
+        return access_token, account_id
+    return None
 
 
 def read_cached():
@@ -102,11 +87,7 @@ def window_values(window):
 
 def extract_windows(data):
     rate_limit = (
-        data.get("rate_limit")
-        or data.get("rateLimits")
-        or data.get("rate_limits")
-        or data.get("rateLimit")
-        or {}
+        data.get("rate_limit") or data.get("rateLimits") or data.get("rate_limits") or data.get("rateLimit") or {}
     )
     if not isinstance(rate_limit, dict):
         return {}

@@ -33,12 +33,12 @@ Rules:
 - The target is the **destination path in `$HOME`**, not the source path in the repo. Translate the chezmoi filename prefixes to get it:
   - `dot_zshrc` → `chezmoi apply -v ~/.zshrc`
   - `dot_claude/modify_settings.json` → `chezmoi apply -v ~/.claude/settings.json`
-  - `private_dot_config/zellij/config.kdl` → `chezmoi apply -v ~/.config/zellij/config.kdl`
-  - `dot_local/bin/executable_zjdev` → `chezmoi apply -v ~/.local/bin/zjdev`
+  - `private_dot_config/yazi/yazi.toml` → `chezmoi apply -v ~/.config/yazi/yazi.toml`
+  - `dot_local/bin/executable_hunk-pick` → `chezmoi apply -v ~/.local/bin/hunk-pick`
   - `foo.tmpl` → target is `foo` (drop the `.tmpl` suffix)
 - If unsure of the target path, run `chezmoi target-path <source-path>` to resolve it before applying.
 - If multiple files were edited, run `chezmoi apply -v` once per target path (not a single bare apply).
-- After applying, mention any runtime step the user still needs (e.g. restart zellij, reload shell) — but only the parts that genuinely require the user, not the apply itself.
+- After applying, mention only runtime steps the user still needs to take (e.g. reload the shell), not the apply itself.
 
 Nix files need an extra switch step: a targeted `chezmoi apply -v <target>` does **not** run the `run_onchange_*` scripts, so after editing Home Manager files (`private_dot_config/home-manager/`, e.g. `common.nix.tmpl`) or nix-darwin files (`private_dot_config/nix-darwin/`), apply the target and then run the corresponding switch yourself in the same turn:
 

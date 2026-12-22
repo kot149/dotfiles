@@ -631,8 +631,6 @@ agent_shell_allow = [
   "tmux list-panes -a",
   "tmux show-options",
   "tmux show-options -g",
-  "zellij --version*",
-  "zellij list-sessions*",
   "code --version*",
   "code --list-extensions*",
   "cursor --version*",

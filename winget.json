@@ -361,9 +361,6 @@
 					"PackageIdentifier" : "Microsoft.WindowsTerminal"
 				},
 				{
-					"PackageIdentifier" : "LuisPater.CLIProxyAPI"
-				},
-				{
 					"PackageIdentifier" : "astral-sh.uv"
 				},
 				{

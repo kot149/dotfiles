@@ -399,7 +399,7 @@ map("i", "<C-Left>",  "<C-o>b", { noremap = true, silent = true, desc = "Word Ba
 map("v", "<C-Right>", "w", { noremap = true, silent = true, desc = "Word Forward" })
 map("v", "<C-Left>",  "b", { noremap = true, silent = true, desc = "Word Backward" })
 
--- Ghostty/zellij経由のCtrl+Shift+矢印 (CSI 1;10 D/C) を <C-S-Left/Right> に変換
+-- Ghostty経由のCtrl+Shift+矢印 (CSI 1;10 D/C) を <C-S-Left/Right> に変換
 -- nvimは CSI 1;5 (Ctrl+矢印) は認識するが CSI 1;10 (Ctrl+Shift+矢印) は認識しないため
 for _, mode in ipairs({ "n", "i", "v", "x", "s" }) do
   vim.keymap.set(mode, "<Esc>[1;10D", "<C-S-Left>",  { remap = true, silent = true })
