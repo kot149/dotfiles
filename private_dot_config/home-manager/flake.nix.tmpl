@@ -28,11 +28,28 @@
       {{- $wsl := and (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease)) }}
       system = "{{ $system }}";
       username = "{{ .chezmoi.username }}";
+      cache = builtins.fromJSON (builtins.readFile ./cached-packages.json);
+      cachedPackage = prev: name: pin:
+        let
+          source = builtins.fetchTree {
+            type = "github";
+            owner = "nixos";
+            repo = "nixpkgs";
+            inherit (pin) rev narHash;
+          };
+          pkg = if pin.rev == nixpkgs.rev then prev.${name}
+            else (import source { inherit system; config = {}; overlays = []; }).${name};
+        in assert pkg.outPath == pin.path; pkg;
     in {
       homeConfigurations.default = home-manager.lib.homeManagerConfiguration {
         pkgs = nixpkgs.legacyPackages.${system};
         modules = [
           ./common.nix
+          {
+            nixpkgs.overlays = [
+              (_: prev: builtins.mapAttrs (cachedPackage prev) cache.packages)
+            ];
+          }
           {{ if eq .chezmoi.os "linux" -}}
           ./linux-common.nix
           {{- $wsl := and (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease)) }}

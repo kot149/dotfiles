@@ -22,6 +22,9 @@ echo "Applying Home Manager configuration..."
 export NIX_CONFIG="extra-substituters = {{ range $i, $s := .nix_substituters }}{{ if $i }} {{ end }}{{ $s.url }}{{ end }}
 extra-trusted-public-keys = {{ range $i, $s := .nix_substituters }}{{ if $i }} {{ end }}{{ $s.key }}{{ end }}"
 
+# cache selection: {{ include "scripts/hm-cache.sh" | sha256sum }}
+bash "{{ .chezmoi.sourceDir }}/scripts/hm-cache.sh"
+
 # Use the generic 'default' configuration
 if command -v nh >/dev/null 2>&1; then
   nh home switch "$HOME/.config/home-manager" -c default

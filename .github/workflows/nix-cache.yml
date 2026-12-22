@@ -1,0 +1,54 @@
+name: Nix binary cache
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    if: github.ref == 'refs/heads/main' && github.repository == 'kot149/dotfiles'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        package: [fresh-editor, codebase-memory-mcp]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    concurrency: nix-cache-${{ matrix.os }}-${{ matrix.package }}
+    env:
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: kotfiles
+          skipPush: true
+      - name: Resolve and build from nixpkgs-unstable
+        id: build
+        shell: bash
+        run: |
+          locked=$(nix flake metadata --json github:nixos/nixpkgs/nixpkgs-unstable | jq -ec .locked)
+          rev=$(jq -er .rev <<< "$locked")
+          timestamp=$(jq -er .lastModified <<< "$locked")
+          system=$(nix eval --impure --raw --expr builtins.currentSystem)
+          nix build --no-link --print-out-paths "github:nixos/nixpkgs/$rev#$PACKAGE" > output
+          echo "name=nix-$system-$PACKAGE-$timestamp-$rev" >> "$GITHUB_OUTPUT"
+      - name: Publish only the package and its runtime dependencies
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        shell: bash
+        run: |
+          path=$(cat output)
+          if ! nix path-info --store https://cache.nixos.org "$path"; then
+            cachix push kotfiles "$path"
+            nix path-info --option narinfo-cache-negative-ttl 0 --store https://kotfiles.cachix.org "$path"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: output
+          if-no-files-found: error

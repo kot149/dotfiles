@@ -97,13 +97,15 @@ mozkey-dump:
 [group('nix')]
 [unix]
 hm-switch:
+    bash scripts/hm-cache.sh
     nh home switch ~/.config/home-manager/ -c default
 
 # Update the Home Manager flake inputs and rebuild
 [group('nix')]
 [unix]
 hm-update:
-    nh home switch ~/.config/home-manager/ -c default -u
+    bash scripts/hm-cache.sh update
+    nh home switch ~/.config/home-manager/ -c default
 
 # Update the nix-darwin flake inputs and rebuild
 [group('nix')]
