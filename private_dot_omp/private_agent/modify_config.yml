@@ -7,6 +7,7 @@
     "assistantText": true
   },
   "tui": {
+    "screen": "fullscreen",
     "mouse": true
   },
   "composer": {
