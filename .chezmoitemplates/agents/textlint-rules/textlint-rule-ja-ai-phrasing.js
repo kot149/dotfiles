@@ -343,27 +343,38 @@ const hitAdvice = (tokens, i) => {
 };
 
 const INSUFFICIENT_ADVICE =
-  "「〜では足りない」→ 何が欠けていて何が起きるのかを具体的に書く" +
+  "「〜で足りない」「〜では足りない」→ 何が欠けていて何が起きるのかを具体的に書く" +
   " (例: 「単体テストだけでは足りない」→「単体テストだけではDB接続の失敗を検出できない」)";
 
-/**
- * 「〜では足りない」「〜じゃ足りない」の形。「お金が足りない」のように不足するものを名指しする形と「取るに足らない」は対象外。
- */
-const isInsufficient = (tokens, i) => {
-  const before = neighbor(tokens, i, -1).surface_form;
-  const after = dictionaryForm(neighbor(tokens, i, 1));
-  return ["は", "じゃ"].includes(before) && ["ない", "ぬ", "ます"].includes(after);
+const isNegative = (tokens, i) => {
+  const next = neighbor(tokens, i, 1);
+  return ["ない", "ぬ"].includes(dictionaryForm(next)) || next.surface_form === "ませ";
 };
+
+/**
+ * 「〜で足りない」「〜では足りない」「〜じゃ足りない」「それでも足りない」の形。「お金が足りない」のように不足するものを名指しする形と「取るに足らない」は対象外。
+ */
+const isInsufficient = (tokens, i) =>
+  ["で", "でも", "それでも", "は", "じゃ"].includes(neighbor(tokens, i, -1).surface_form) && isNegative(tokens, i);
 
 const SUFFICIENT_ADVICE =
   "「〜で足りる」→「〜で十分」と書く" +
   " (例: 「READMEの修正で足りる」→「READMEの修正で十分」/「この確認で足ります」→「この確認で十分です」)";
 
-/** 「これで足りる」「これでも足ります」の形。否定の「これで足りない」は対象外。 */
-const isSufficient = (tokens, i) => {
-  if (!["で", "でも"].includes(neighbor(tokens, i, -1).surface_form)) return false;
-  const next = neighbor(tokens, i, 1);
-  return !["ない", "ぬ"].includes(dictionaryForm(next)) && next.surface_form !== "ませ";
+/** 「これで足りる」「これでも足ります」「それでも足りる」の形。kuromoji は文頭の「それでも」を接続詞1語にする。 */
+const isSufficient = (tokens, i) =>
+  ["で", "でも", "それでも"].includes(neighbor(tokens, i, -1).surface_form) && !isNegative(tokens, i);
+
+/**
+ * 「3個で」「10分では」「1GBじゃ」のように助詞の前が数量や時間の形。量が足りるかどうかを言っているだけなので対象外。
+ */
+const isQuantity = (tokens, i) => {
+  let j = neighborIndex(tokens, i, -1);
+  if (tokens[j]?.surface_form === "は" && neighbor(tokens, j, -1).surface_form === "で") j = neighborIndex(tokens, j, -1);
+  const k = neighborIndex(tokens, j, -1);
+  const noun = tokens[k] ?? {};
+  if (noun.pos !== "名詞") return false;
+  return noun.pos_detail_2 === "助数詞" || noun.pos_detail_1 === "数" || neighbor(tokens, k, -1).pos_detail_1 === "数";
 };
 
 /**
@@ -386,7 +397,7 @@ const fixSufficient = (tokens, i) => {
 };
 
 const enoughRule = {
-  skip: (tokens, i) => !isInsufficient(tokens, i) && !isSufficient(tokens, i),
+  skip: (tokens, i) => (!isInsufficient(tokens, i) && !isSufficient(tokens, i)) || isQuantity(tokens, i),
   advice: (tokens, i) => (isSufficient(tokens, i) ? SUFFICIENT_ADVICE : INSUFFICIENT_ADVICE),
   fix: fixSufficient,
 };
