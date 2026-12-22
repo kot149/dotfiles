@@ -42,7 +42,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "vercel-labs/agent-browser"
-rev = "f18b8bb5275ea2be22fca5e6856886827468f41e"
+rev = "4afc37cda839e2b6c6811c8967cfea98e8193492"
 prefix = "skills"
 names = ["agent-browser"]
 agents = ["claude", "agents"]
