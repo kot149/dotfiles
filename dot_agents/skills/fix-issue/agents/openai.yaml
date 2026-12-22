@@ -1,4 +1,0 @@
-interface:
-  display_name: "Fix Issue"
-  short_description: "Implement GitHub issues using gh and repository conventions."
-  default_prompt: "Implement the GitHub issue I name."

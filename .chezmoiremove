@@ -1,8 +1,7 @@
 # Targets chezmoi once created and no longer manages. Without this list they
 # stay behind in $HOME as stale copies after the source file is deleted.
 #
-# Claude Code slash commands that became shared skills under
-# .chezmoitemplates/agents/skills/ and now install into ~/.claude/skills.
+# Retired Claude Code slash commands.
 .claude/commands/bugfix.md
 .claude/commands/commit-message.md
 .claude/commands/create-pr.md
@@ -28,6 +27,26 @@
 # meta-review skill renamed to double-check.
 .claude/skills/meta-review
 .agents/skills/meta-review
+
+# Generic skills that went unused.
+.claude/skills/bugfix
+.agents/skills/bugfix
+.claude/skills/explain-project
+.agents/skills/explain-project
+.claude/skills/fix-issue
+.agents/skills/fix-issue
+.claude/skills/lint-fix
+.agents/skills/lint-fix
+.claude/skills/optimize
+.agents/skills/optimize
+.claude/skills/perf-audit
+.agents/skills/perf-audit
+.claude/skills/refactor
+.agents/skills/refactor
+.claude/skills/security-review
+.agents/skills/security-review
+.claude/skills/test-gen
+.agents/skills/test-gen
 
 # Reply format Stop hook and italic rule renamed.
 .claude/hooks/check-italic-reply.js
