@@ -3,6 +3,12 @@
 {{- /* Managed keys win, so omp-owned keys (setupVersion, modelRoles set via /model, and anything omp's setup flow rewrites) are NOT managed; they survive every apply. */ -}}
 {{- $managed := `{
   "symbolPreset": "nerd",
+  "extensionRenderers": {
+    "assistantText": true
+  },
+  "tui": {
+    "mouse": true
+  },
   "composer": {
     "shape": "field"
   },

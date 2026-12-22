@@ -111,6 +111,28 @@ export default function (pi: ExtensionAPI) {
   const hooks = resolveHooks(TAG)
   if (hooks.length === 0) return
 
+  const rejected = new Map<number, { open: boolean; canToggle: () => boolean }>()
+  pi.registerLinkScheme("stop-reply")
+  pi.registerAssistantTextRenderer(({ message, text }) => {
+    const row = rejected.get(message.timestamp)
+    if (!row?.canToggle() || !text.trim()) return
+    const url = `stop-reply:${message.timestamp}`
+    const line = text.trim().replace(/\s+/g, " ")
+    const prefix = line.match(/^.{0,40}/u)![0]
+    const preview = prefix.replace(/([\\`*_[\]<>~])/g, "\\$1")
+    const label = `${row.open ? "▾" : "▸"} Sent back by a Stop hook (click to ${row.open ? "hide" : "show"}): ${preview}${prefix.length < line.length ? "…" : ""}`
+    return `[${label}](${url})${row.open ? `\n${text}` : ""}`
+  })
+  pi.on("link_activate", ({ url }, ctx) => {
+    const match = /^stop-reply:(\d+)$/.exec(url)
+    if (!match) return
+    const timestamp = Number(match[1])
+    const row = rejected.get(timestamp)
+    if (!row) return
+    row.open = !row.open
+    ctx.ui.rerenderMessage(timestamp)
+  })
+
   pi.on("tool_call", async (event, ctx) => {
     const claude = claudeInput(event.toolName, event.input as Record<string, unknown>)
     if (!claude) return
@@ -205,8 +227,18 @@ export default function (pi: ExtensionAPI) {
       return Promise.all(selected.map((hook) => runHook(hook, payload, ctx.cwd, TAG)))
     })
     const reasons = selected.map((hook, i) => stopReason(hook, outcomes[i])).filter((r): r is string => r !== undefined)
-    return reasons.length > 0 ? { decision: "block", reason: reasons.join("\n\n") } : undefined
+    if (!reasons.length) return
+    const timestamp = event.last_assistant_message?.timestamp
+    if (ctx.hasUI && timestamp !== undefined && reply.trim()) {
+      const ui = ctx.ui
+      rejected.set(timestamp, { open: false, canToggle: () => ui.getLinkClicksAvailable() })
+      ui.rerenderMessage(timestamp)
+    }
+    return { decision: "block", reason: reasons.join("\n\n") }
   })
 
-  pi.on("session_shutdown", () => stopAsyncHooks())
+  pi.on("session_shutdown", () => {
+    rejected.clear()
+    stopAsyncHooks()
+  })
 }

@@ -26,16 +26,16 @@ for (const name of fs.readdirSync(path.join(root, "dot_claude", "hooks"))) {
   if (fs.statSync(file).isFile() && !name.endsWith(".tmpl")) fs.copyFileSync(file, path.join(hookDir, name.replace(/^executable_/, "")));
 }
 
-const render = Bun.spawnSync(
+const template = Bun.spawnSync(
   ["chezmoi", "--source", root, "execute-template", "-f", "private_dot_omp/private_agent/extensions/hook-bridge.ts.tmpl"],
   { cwd: root },
 );
-if (render.exitCode !== 0) {
-  console.error(`render failed: ${render.stderr}`);
+if (template.exitCode !== 0) {
+  console.error(`render failed: ${template.stderr}`);
   process.exit(1);
 }
 const homeDirs = /\[[^\]]*\]\.map\(\(dir\) => path\.join\(homedir\(\), dir\)\)/;
-const source = render.stdout.toString();
+const source = template.stdout.toString();
 assert.ok(homeDirs.test(source), "HOOK_DIRS definition not found in the rendered extension");
 
 const uvProject = path.join(tmp, "uvproj");
@@ -49,6 +49,8 @@ async function load(file) {
   const sent = [];
   const pi = {
     on: (name, handler) => (handlers[name] = handler),
+    registerLinkScheme: (scheme) => (handlers.scheme = scheme),
+    registerAssistantTextRenderer: (render) => (handlers.render = render),
     sendMessage: (message, options) => sent.push({ message, options }),
   };
   (await import(file)).default(pi);
@@ -286,14 +288,34 @@ const stop = {
     { role: "user", content: [{ type: "text", text: "the prompt" }] },
     { role: "assistant", content: [{ type: "text", text: "the reply" }] },
   ],
-  last_assistant_message: { role: "assistant", content: [{ type: "text", text: "the reply" }] },
+  last_assistant_message: { role: "assistant", timestamp: 123, content: [{ type: "text", text: "the reply" }] },
   session_id: "omp-session",
   stop_hook_active: false,
 };
+const redraws = [];
+ctx.ui.rerenderMessage = (timestamp) => redraws.push(timestamp);
+ctx.ui.getLinkClicksAvailable = () => true;
 const blocked = await fixture.handlers.session_stop(stop, ctx);
 assert.equal(blocked.decision, "block");
 assert.deepEqual(JSON.parse(blocked.reason), { reply: "the reply", prompt: "the prompt" });
 assert.equal(await fixture.handlers.session_stop({ ...stop, stop_hook_active: true }, ctx), undefined);
 console.log("OK   Stop block with the reply and prompt, passes when stop_hook_active");
+
+const { render, scheme, link_activate: toggle } = fixture.handlers;
+const text = "あ".repeat(39) + "𠮷\nhidden";
+const row = { message: stop.last_assistant_message, text };
+const url = `${scheme}:123`;
+assert.equal(render({ ...row, message: { timestamp: 124 } }), undefined);
+assert.equal(render(row), `[▸ Sent back by a Stop hook (click to show): ${"あ".repeat(39)}𠮷…](${url})`);
+assert.ok(render({ ...row, text: "[x](other:1)" }).includes("\\[x\\]"));
+toggle({ url: `${url}x` }, ctx);
+toggle({ url }, ctx);
+assert.equal(render(row), `[▾ Sent back by a Stop hook (click to hide): ${"あ".repeat(39)}𠮷…](${url})\n${text}`);
+toggle({ url }, ctx);
+assert.ok(!render(row).includes("hidden"));
+assert.deepEqual(redraws, [123, 123, 123]);
+ctx.ui.getLinkClicksAvailable = () => false;
+assert.equal(render(row), undefined);
+console.log("OK   rejected reply preview, toggle and fallback without link controls");
 
 process.exit(failures ? 1 : 0);
