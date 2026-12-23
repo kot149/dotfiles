@@ -1,5 +1,5 @@
 /**
- * Flag Claude-flavored Japanese phrasing: vague verbs, test red/green metaphors, English "pin" used as a Japanese verb, and parenthetical notes tacked onto a heading.
+ * Flag Claude-flavored Japanese phrasing: vague verbs, test red/green metaphors, English "pin" used as a Japanese verb, subjectless 「〜する案です」, and parenthetical notes tacked onto a heading.
  *
  * Matching is done on the part of speech and the dictionary form of each token, so every conjugation is covered and same-kanji nouns (採用, 転倒) are not.
  */
@@ -394,6 +394,47 @@ const fixSufficient = (tokens, i) => {
   if (next.surface_form === "まし") return through("十分でし");
   if (next.surface_form === "た") return through("十分だった");
   return undefined;
+};
+
+const PROPOSAL_ADVICE =
+  "主語のない「〜する案です」→ どの案なのかを主語で示す" +
+  " (例: 「キャッシュを使う案です」→「B案は、ユーザー情報をRedisにキャッシュしてDBの読み込みを減らす案です」)";
+// 「案」を修飾する節の末尾になる品詞。「キャッシュを使う案」「使わない案」「最小にする案」。
+const PROPOSAL_MODIFIERS = new Set(["動詞", "助動詞", "形容詞"]);
+
+/** 「案」が述語になる形。「案です」「案だ」「案になる」と、文末の体言止め「案。」。 */
+const isPredicate = (tokens, i) => {
+  const j = neighborIndex(tokens, i, 1);
+  if (j < 0) return true;
+  const next = tokens[j];
+  if (next.pos_detail_1 === "句点") return true;
+  if (next.pos === "助動詞" && ["だ", "です"].includes(dictionaryForm(next))) return true;
+  return next.surface_form === "に" && dictionaryForm(neighbor(tokens, j, 1)) === "なる";
+};
+
+/** 同じ文の中で「案」より前に、「A案は」「1つ目も」の係助詞か「案A:」のコロンがあるかどうか。 */
+const hasProposalSubject = (tokens, i) => {
+  for (let j = i - 1; j >= 0; j -= 1) {
+    const token = tokens[j];
+    if (token.pos_detail_1 === "句点") return false;
+    if (token.pos === "助詞" && token.pos_detail_1 === "係助詞" && ["は", "も"].includes(token.surface_form)) return true;
+    if ([":", "："].includes(token.surface_form)) return true;
+  }
+  return false;
+};
+
+/**
+ * 主語を書かずに「〜する案です」で終える文。「修正案」のように名詞に付く接尾辞の「案」も、名詞の前の修飾節を見る。
+ * 「〜する案があります」のように案を項として出す形と、「A案は〜する案です」のように主語がある形は対象外。
+ */
+const isSubjectlessProposal = (tokens, i) => {
+  const token = tokens[i];
+  if (token.pos !== "名詞" || token.surface_form !== "案") return false;
+  let j = neighborIndex(tokens, i, -1);
+  if (token.pos_detail_1 === "接尾") j = neighborIndex(tokens, j, -1);
+  const modifier = tokens[j] ?? {};
+  if (!PROPOSAL_MODIFIERS.has(modifier.pos) && modifier.surface_form !== "という") return false;
+  return isPredicate(tokens, i) && !hasProposalSubject(tokens, i);
 };
 
 const enoughRule = {
@@ -899,6 +940,8 @@ function* findMatches(tokens) {
       yield edition;
     } else if (quiet >= 0) {
       yield { ...hit, length: quiet - hit.index, advice: QUIET_ADVICE };
+    } else if (isSubjectlessProposal(tokens, i)) {
+      yield { ...hit, advice: PROPOSAL_ADVICE };
     } else if (isLeaning(tokens, i)) {
       yield { ...hit, advice: LEANING_ADVICE };
     } else if (isTestColor(tokens, i)) {
