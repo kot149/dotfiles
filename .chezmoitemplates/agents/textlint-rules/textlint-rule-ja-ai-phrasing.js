@@ -1,5 +1,5 @@
 /**
- * Flag Claude-flavored Japanese phrasing: vague verbs, test red/green metaphors, English "pin" used as a Japanese verb, subjectless 「〜する案です」, and parenthetical notes tacked onto a heading.
+ * Flag Claude-flavored Japanese phrasing: vague verbs, test red/green metaphors, English "pin" used as a Japanese verb, subjectless 「〜する案です」, 「作り」 for a structure, and parenthetical notes tacked onto a heading.
  *
  * Matching is done on the part of speech and the dictionary form of each token, so every conjugation is covered and same-kanji nouns (採用, 転倒) are not.
  */
@@ -239,6 +239,31 @@ const isLiteralShape = (tokens, i) => {
   if (after === "だけ") return true;
   if (after === "に" && ["なる", "する"].includes(dictionaryForm(neighbor(tokens, j, 1)))) return true;
   return precedingNouns(tokens, i, 3).some((n) => SHAPE_SUBJECTS.has(n));
+};
+
+const BUILD_ADVICE =
+  "構造や実装を指す「作り」→ 何の実装や構造なのかを具体的に書くか、挙動を言い切る" +
+  " (例: 「保存でまとめて送る作りです」→「保存したときにまとめて送信します」" +
+  " /「どちらも同じ作りです」→「どちらも同じ `ApiKeyList` コンポーネントを使っています」" +
+  " /「今の作りでは」→「今の実装では」)";
+// 「作り込み」「作りかけ」「呼ぶ作り直し」のように後ろの語と一語になる形。
+const BUILD_COMPOUND_TAILS = new Set(["込み", "かけ", "直し"]);
+// 「作りが変わる」「作りは」のように、修飾語なしで主語や目的語になる「作り」に続く助詞。
+const BUILD_PARTICLES = new Set(["が", "は", "を", "の", "も", "に", "で", "と"]);
+
+/**
+ * 構造や実装を指す名詞の「作り」。「〜する作り」「同じ作り」「今の作り」と、「作りが変わる」のような単独の主語や目的語を拾う。
+ * 名詞に付く「ページ作り」と、「作り込み」「作り終われば」のような複合語は対象外。kuromoji は「25件作り、」「から作り(」の動詞も名詞にするので、修飾語がなく助詞も続かない形は拾わない。
+ */
+const isStructureBuild = (tokens, i) => {
+  const next = neighbor(tokens, i, 1);
+  if (BUILD_COMPOUND_TAILS.has(next.surface_form) || next.pos === "動詞") return false;
+  const prev = neighbor(tokens, i, -1);
+  if (["動詞", "助動詞", "形容詞", "連体詞"].includes(prev.pos)) return true;
+  if (["の", "という", "」"].includes(prev.surface_form)) return true;
+  // 「#3 作りの見直し」のように空白を挟む名詞は、複合語ではなく前置きの番号や見出し。
+  const compound = prev.pos === "名詞" && prev.word_position + prev.surface_form.length === tokens[i].word_position;
+  return !compound && BUILD_PARTICLES.has(next.surface_form);
 };
 
 const EDITION_ADVICE =
@@ -634,6 +659,7 @@ const NOUN_RULES = {
     fix: "挙動",
   },
   形: { skip: isLiteralShape, advice: SHAPE_ADVICE },
+  作り: { skip: (tokens, i) => !isStructureBuild(tokens, i), advice: BUILD_ADVICE },
   旧版: { advice: EDITION_ADVICE, fix: "旧バージョン" },
   新版: { advice: EDITION_ADVICE, fix: "新バージョン" },
   帰結: {
