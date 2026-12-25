@@ -529,6 +529,13 @@
                           :modifiers {:mandatory ["command"]}}
                    :to [{:shell_command "open -a 'Microsoft Edge' 'edge://history'"}]
                    :type "basic"}]
+                 [{:conditions [{:bundle_identifiers ["^com.vivaldi.Vivaldi"]
+                                 :type "frontmost_application_if"}]
+                   :description "[Vivaldi] Ctrl+H -> History"
+                   :from {:key_code "h"
+                          :modifiers {:mandatory ["command"]}}
+                   :to [{:shell_command "open -a 'Vivaldi' 'vivaldi://history'"}]
+                   :type "basic"}]
                  [{:conditions [{:bundle_identifiers ["com.microsoft.VSCode" "^com.todesktop.230313mzl4w4u92"]
                                  :type "frontmost_application_if"}]
                    :description "[VSCode/Cursor] Ctrl+H -> Option+Cmd+F"
