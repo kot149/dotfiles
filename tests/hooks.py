@@ -223,6 +223,21 @@ WATCH_CASES: list[tuple[str, str, None | str]] = [
     ("gh pr edit 9 --add-reviewer alice", "", "review 9 - <repo>"),
     ("gh pr edit 9 --title x", "", None),
     ("gh pr view 9", "", None),
+    ("X=1 git push", "", "ci <repo>"),
+    ("if true; then git push; fi", "", "ci <repo>"),
+    ("git push -u origin HEAD && gh pr create --fill", "https://github.com/o/r/pull/12", "ci <repo>"),
+    ("gh pr comment 9 -b '@coderabbitai review'\ngh api graphql -f query='query { viewer { login } }'", "", "review 9 - <repo>"),
+    ("GH_TOKEN=$(gh auth token -u me) gh pr comment 9 -b '@coderabbitai review'", "", "review 9 - <repo>"),
+    (
+        "for n in 3 4; do gh pr comment $n -b '@coderabbitai review' | grep -v hint; done",
+        "https://github.com/o/r/pull/3#issuecomment-1\nhttps://github.com/o/r/pull/4#issuecomment-2",
+        "review 3 o/r <repo>\nreview 4 o/r <repo>",
+    ),
+    ("for n in 3 4; do gh pr comment $n -b ok >/dev/null; done", "", None),
+    ("gh pr create --fill", "https://github.com/o/r/pull/12", "review 12 o/r <repo>"),
+    ("gh pr create --fill >/dev/null", "", "review - - <repo>"),
+    ("gh pr ready 9 && gh pr comment 9 -b '@coderabbitai review'", "", "review 9 - <repo>"),
+    ("gh pr ready 9 --undo", "", None),
 ]
 
 ENGLISH_REPLY = (
