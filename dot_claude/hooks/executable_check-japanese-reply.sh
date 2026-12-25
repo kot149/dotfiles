@@ -92,7 +92,8 @@ print(json.dumps({
         "The last reply was written in English prose. Rewrite the same reply "
         "in Japanese, following the language rules in CLAUDE.md. Keep code, "
         "identifiers, quoted text and requested English deliverables as they "
-        "are, and do not redo any work or tool calls."
+        "are, and do not redo any work or tool calls. Write every later reply "
+        "in this session in Japanese as well, unless the user asks for English."
     ),
 }))
 PYEOF
