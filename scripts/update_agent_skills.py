@@ -5,17 +5,17 @@
 """
 Bump the pinned revs in .chezmoidata/agent-skills.toml.
 
-An entry counts as outdated only when one of its skill directories differs between the pinned rev and the upstream default branch HEAD (compared by blob SHA), so commits that touch other parts of the repo are ignored. Entries that share a `repo` are bumped together, so one repository stays at one rev. An entry whose skills are gone at HEAD keeps its rev; `just skills-lint` then reports the repo as pinned at several revs until the entry is removed. Accepted bumps are committed as one commit touching only the data file. Accepted candidates with local skill patches are validated before any rev is written. Requires the `gh` CLI, plus Git when patches are present.
+Print patched skill diffs for the skills-update skill to review. Only apply
+explicitly selected revisions whose review IDs still match their staged diffs.
 
 Usage:
-  uv run --script scripts/update_agent_skills.py               # review, apply and commit interactively
-  uv run --script scripts/update_agent_skills.py --check       # report only; exit 1 if outdated
-  uv run --script scripts/update_agent_skills.py --yes         # apply and commit every update without asking
-  uv run --script scripts/update_agent_skills.py --no-commit   # apply without committing
+  uv run --script scripts/update_agent_skills.py                     # print diffs and review IDs
+  uv run --script scripts/update_agent_skills.py --check             # report only; exit 1 if outdated
+  uv run --script scripts/update_agent_skills.py --reviewed ID ...   # apply and commit reviewed updates
 """
 
 import argparse
-import difflib
+import hashlib
 import json
 import re
 import subprocess
@@ -26,7 +26,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from install_agent_skills import download, patch_path, stage
+from install_agent_skills import DEFAULT_URL, download, patch_path, skill_path, stage
 
 DATA_FILE = Path(__file__).resolve().parent.parent / ".chezmoidata" / "agent-skills.toml"
 BLOCK_HEADER = "[[agent_skills]]"
@@ -35,12 +35,9 @@ BLOCK_HEADER = "[[agent_skills]]"
 MAX_LISTED_FILES = 30
 
 
-def gh(path: str, raw: bool = False) -> str | None:
+def gh(path: str) -> str | None:
     """Return the response body, or None on 404."""
-    cmd = ["gh", "api", path]
-    if raw:
-        cmd[2:2] = ["-H", "Accept: application/vnd.github.raw"]
-    proc = subprocess.run(cmd, capture_output=True)
+    proc = subprocess.run(["gh", "api", path], capture_output=True)
     if proc.returncode != 0:
         stderr = proc.stderr.decode(errors="replace")
         if "HTTP 404" in stderr:
@@ -155,18 +152,7 @@ def find_updates(entries: list[dict]) -> list[dict]:
     return group_by_repo(updates, entries, missing)
 
 
-def print_patch(update: dict, status: str, path: str) -> None:
-    def read(ref: str) -> list[str]:
-        body = gh(f"repos/{update['repo']}/contents/{path}?ref={ref}", raw=True)
-        return body.splitlines(keepends=True) if body else []
-
-    old = [] if status == "added" else read(update["old"])
-    new = [] if status == "removed" else read(update["new"])
-    for line in difflib.unified_diff(old, new, f"a/{path}", f"b/{path}"):
-        print("      " + line, end="" if line.endswith("\n") else "\n")
-
-
-def show_update(update: dict, with_patch: bool) -> None:
+def show_update(update: dict) -> None:
     changes = update["changes"]
     print(f"\n== {update['label']}: {len(changes)} file(s) changed")
     print(f"   https://github.com/{update['repo']}/compare/{update['old']}...{update['new']}")
@@ -175,24 +161,11 @@ def show_update(update: dict, with_patch: bool) -> None:
         print(f"   bumps {scope}{len(update['targets'])} entries of this repo together")
     if update.get("warning"):
         print(f"   WARNING: {update['warning']}")
-    listed = changes if with_patch else changes[:MAX_LISTED_FILES]
+    listed = changes[:MAX_LISTED_FILES]
     for status, path in listed:
-        print(f"   {status:<9} {path}")
-        if with_patch:
-            print_patch(update, status, path)
+        print(f"   {status:<9} {path!r}")
     if len(listed) < len(changes):
         print(f"   ... and {len(changes) - len(listed)} more")
-
-
-def confirm(update: dict) -> bool:
-    while True:
-        answer = input("   Update? [y]es / [n]o / [d]iff: ").strip().lower()
-        if answer in ("y", "yes"):
-            return True
-        if answer in ("", "n", "no"):
-            return False
-        if answer in ("d", "diff"):
-            show_update(update, with_patch=True)
 
 
 def apply_updates(text: str, updates: list[dict]) -> str:
@@ -220,70 +193,110 @@ def commit_message(updates: list[dict]) -> str:
     return f"chore(agents): bump {joined} skill rev{'' if len(names) == 1 else 's'}"
 
 
-def validate_patches(updates: list[dict], entries: list[dict]) -> None:
-    """Validate every selected candidate before writing or committing any rev."""
-    for update in updates:
-        patched = []
-        for index, _ in update["targets"]:
-            entry = entries[index]
-            for name in entry["names"]:
-                patch = patch_path(name)
-                if patch.is_file():
-                    path = entry.get("prefix", "")
-                    if not entry.get("flat", False):
-                        path = f"{path}/{name}" if path else name
-                    patched.append((name, path, patch))
-        if not patched:
-            continue
-        candidate = f"{update['repo']}@{update['new']}"
-        try:
-            with tempfile.TemporaryDirectory(prefix="agent-skills-") as temporary:
-                archive = Path(temporary) / "archive.tar.gz"
-                download(f"https://github.com/{update['repo']}/archive/{update['new']}.tar.gz", archive)
-                for name, path, patch in patched:
-                    print(f"   checking patch: {candidate} {name}", flush=True)
-                    (Path(temporary) / name).mkdir()
-                    stage(archive, {path: patch}, Path(temporary) / name)
-        except (OSError, ValueError, tarfile.TarError) as error:
-            raise ValueError(f"Patch validation failed for {candidate}: {error}") from error
+def candidate_diff(update: dict, entries: list[dict]) -> str:
+    with tempfile.TemporaryDirectory(prefix="agent-skills-") as temporary:
+        root = Path(temporary)
+        for side in ("old", "new"):
+            destination = root / side
+            destination.mkdir()
+            revisions = {}
+            for index, old in update["targets"]:
+                entry = entries[index]
+                rev = old if side == "old" else update["new"]
+                skills = revisions.setdefault(rev, {})
+                for name in entry["names"]:
+                    skills[skill_path(entry, name)] = name
+            for rev, skills in revisions.items():
+                archive = root / "archive.tar.gz"
+                download(DEFAULT_URL.format(repo=update["repo"], rev=rev), archive)
+                patches = {path: patch_path(name) for path, name in skills.items()}
+                staged = stage(archive, {p: f if f.is_file() else None for p, f in patches.items()}, root)
+                for path, directory in staged.items():
+                    directory.rename(destination / skills[path])
+
+        result = subprocess.run(
+            [
+                "git",
+                "-c",
+                "core.autocrlf=false",
+                "diff",
+                "--no-index",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-renames",
+                "--text",
+                "--",
+                "old",
+                "new",
+            ],
+            cwd=root,
+            capture_output=True,
+        )
+        if result.returncode != 1 or not result.stdout or b"\0" in result.stdout:
+            raise ValueError(f"Missing or unreadable skill diff: {result.stderr.decode(errors='replace')}")
+        return result.stdout.decode("utf-8")
+
+
+def review_id(update: dict, entries: list[dict], diff: str) -> str:
+    targets = [entries[index] for index, _ in update["targets"]]
+    digest = hashlib.sha256(json.dumps([targets, update["new"]], sort_keys=True).encode())
+    digest.update(diff.encode("utf-8"))
+    return f"{update['repo']}@{digest.hexdigest()}"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="report only; exit 1 if any entry is outdated")
-    mode.add_argument("--yes", action="store_true", help="apply every update without asking")
+    mode.add_argument("--reviewed", nargs="+", metavar="ID", help="apply only these reviewed updates")
     parser.add_argument("--no-commit", action="store_true", help="leave the bumped revs uncommitted")
     args = parser.parse_args()
 
-    # Upstream diffs can hold characters the Windows console code page lacks.
-    sys.stdout.reconfigure(errors="replace")
+    sys.stdout.reconfigure(encoding="utf-8")
     # Bytes I/O keeps UTF-8 and the checked-out line endings on Windows too.
     text = DATA_FILE.read_bytes().decode("utf-8")
     entries = tomllib.loads(text)["agent_skills"]
     if text.count(BLOCK_HEADER) != len(entries):
         sys.exit(f"Expected one {BLOCK_HEADER} line per entry in {DATA_FILE}")
 
-    updates = find_updates(entries)
-    if not updates:
-        return
+    requested = {}
+    for token in args.reviewed or []:
+        repo, _, digest = token.partition("@")
+        if repo in requested or not re.fullmatch("[0-9a-f]{64}", digest):
+            parser.error(f"Invalid or duplicate review ID: {token!r}")
+        requested[repo] = token
 
+    updates = find_updates(entries)
     selected = []
     for update in updates:
-        show_update(update, with_patch=False)
+        repo = update["repo"]
+        if args.reviewed and repo not in requested:
+            continue
+        show_update(update)
         if args.check:
             continue
-        if args.yes or confirm(update):
+        try:
+            diff = candidate_diff(update, entries)
+        except (OSError, ValueError, tarfile.TarError) as error:
+            sys.exit(f"Cannot stage {repo}@{update['new']}: {error}")
+        token = review_id(update, entries, diff)
+        if not args.reviewed:
+            for line in diff.split("\n"):
+                print("    " + line)
+            print(f"Review ID: {token}")
+        elif requested.pop(repo) != token:
+            sys.exit(f"{repo} changed since review; review the new diff before applying")
+        else:
             selected.append(update)
 
-    if args.check:
+    if args.check and updates:
         sys.exit(1)
+    if requested:
+        sys.exit(f"Reviewed updates no longer available: {', '.join(requested)}")
     if not selected:
         return
-    try:
-        validate_patches(selected, entries)
-    except ValueError as error:
-        sys.exit(str(error))
+    if DATA_FILE.read_bytes() != text.encode("utf-8"):
+        sys.exit(f"{DATA_FILE.name} changed during review; rerun the update")
     # Committing a file that already had local edits would sweep them into the bump commit.
     dirty = bool(git("status", "--porcelain", "--", DATA_FILE.name).stdout.strip())
     DATA_FILE.write_bytes(apply_updates(text, selected).encode("utf-8"))

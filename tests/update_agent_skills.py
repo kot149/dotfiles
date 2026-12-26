@@ -115,8 +115,30 @@ check(
 )
 
 
-def write_archive(body: bytes, _url: str, target: Path) -> None:
-    target.write_bytes(body)
+def write_archive(content: bytes, url: str, target: Path) -> None:
+    body = b"Old\nContext\nEnglish\n" if A in url else content
+    with tarfile.open(target, mode="w:gz") as output:
+        member = tarfile.TarInfo("demo-rev/skills/demo/SKILL.md")
+        member.size = len(body)
+        output.addfile(member, io.BytesIO(body))
+
+
+def invoke(*args: str, error: str | None = None) -> str:
+    with (
+        patch.object(sys, "argv", ["update_agent_skills.py", *args]),
+        contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")) as output,
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        try:
+            module.main()
+        except SystemExit as exc:
+            if error is None:
+                raise
+            check(f"error: {error}", error in str(exc), True)
+        else:
+            check("no unexpected success", error, None)
+        output.flush()
+        return output.buffer.getvalue().decode()
 
 
 # Candidate archives are patched with real git apply before main mutates the pin.
@@ -128,7 +150,7 @@ with tempfile.TemporaryDirectory(prefix="skill-update-preflight-") as temporary:
         f'rev = "{A}"\nprefix = "skills"\nnames = ["demo"]\nagents = ["agents"]\n'
     ).encode()
     local_patch = directory / "demo.patch"
-    local_patch.write_bytes(b"--- a/SKILL.md\n+++ b/SKILL.md\n@@ -1 +1 @@\n-English\n+Japanese\n")
+    local_patch.write_bytes(b"--- a/SKILL.md\n+++ b/SKILL.md\n@@ -2,2 +2,2 @@\n Context\n-English\n+Japanese\n")
     candidate = {
         "repo": "owner/demo",
         "label": "owner/demo (demo)",
@@ -137,43 +159,40 @@ with tempfile.TemporaryDirectory(prefix="skill-update-preflight-") as temporary:
         "targets": [(0, A)],
         "changes": [("modified", "skills/demo/SKILL.md")],
     }
-    for content, succeeds in [(b"Upstream changed\n", False), (b"English\n", True)]:
-        data_file.write_bytes(initial)
-        archive = io.BytesIO()
-        with tarfile.open(fileobj=archive, mode="w:gz") as output:
-            member = tarfile.TarInfo("demo-rev/skills/demo/SKILL.md")
-            member.size = len(content)
-            output.addfile(member, io.BytesIO(content))
-        with (
-            patch.object(module, "DATA_FILE", data_file),
-            patch.object(module, "find_updates", return_value=[candidate]),
-            patch.object(module, "patch_path", return_value=local_patch),
-            patch.object(module, "download", side_effect=functools.partial(write_archive, archive.getvalue())),
-            patch.object(module, "git", side_effect=AssertionError("Git must not run on validation failure")),
-            patch.object(sys, "argv", ["update_agent_skills.py", "--yes"]),
-            contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")),
+    data_file.write_bytes(initial)
+    with (
+        patch.object(module, "DATA_FILE", data_file),
+        patch.object(module, "find_updates", return_value=[candidate]) as find,
+        patch.object(module, "patch_path", return_value=local_patch),
+        patch.object(module, "git", side_effect=AssertionError("No Git writes before approval")),
+    ):
+        with patch.object(module, "download", side_effect=AssertionError("No staging in check mode")):
+            invoke("--check", error="1")
+            invoke("--yes", error="2")
+        with patch.object(module, "download", side_effect=functools.partial(write_archive, b"New\nContext\nEnglish\n")):
+            preview = invoke()
+            check("review includes patched context", "    -Old\n    +New\n     Context\n     Japanese" in preview, True)
+            token = preview.split("Review ID: ")[1].strip()
+            check("preview leaves pins unchanged", data_file.read_bytes(), initial)
+            find.return_value = []
+            invoke("--reviewed", token, error="no longer available")
+            find.return_value = [dict(candidate, new=D)]
+            invoke("--reviewed", token, error="changed since review")
+            find.return_value = [candidate]
+            invoke("--reviewed", token, "other/demo@" + D.ljust(64, "d"), error="no longer available")
+        with patch.object(
+            module, "download", side_effect=functools.partial(write_archive, b"Changed\nContext\nEnglish\n")
         ):
-            if succeeds:
-                # The no-commit path still validates, then updates the pin.
-                with (
-                    patch.object(sys, "argv", ["update_agent_skills.py", "--yes", "--no-commit"]),
-                    patch.object(module, "git", return_value=type("Result", (), {"stdout": ""})()),
-                ):
-                    module.main()
-                check(
-                    "preflight success: candidate rev written",
-                    data_file.read_bytes(),
-                    initial.replace(A.encode(), B.encode()),
-                )
-            else:
-                try:
-                    module.main()
-                    check("preflight conflict: exits", None, "SystemExit")
-                except SystemExit as error:
-                    check(
-                        "preflight conflict: diagnostic", "Patch validation failed for owner/demo@" in str(error), True
-                    )
-                check("preflight conflict: original rev retained", data_file.read_bytes(), initial)
+            invoke("--reviewed", token, error="changed since review")
+        with patch.object(module, "download", side_effect=functools.partial(write_archive, b"Conflict\n")):
+            invoke("--reviewed", token, error="demo.patch")
+        check("failed reviews leave pins unchanged", data_file.read_bytes(), initial)
+        with (
+            patch.object(module, "download", side_effect=functools.partial(write_archive, b"New\nContext\nEnglish\n")),
+            patch.object(module, "git", return_value=type("Result", (), {"stdout": ""})()),
+        ):
+            invoke("--reviewed", token, "--no-commit")
+            check("matching review applies", data_file.read_bytes(), initial.replace(A.encode(), B.encode()))
 
 print(f"{checks - len(failures)}/{checks} passed")
 for failure in failures:

@@ -10,20 +10,20 @@ dots := (if os_family() == "windows" { "& " } else { "" }) + quote(just_executab
 default:
     @just --justfile '{{ justfile() }}' --list
 
-# Pull the dotfiles repo and apply it, then update agent skills, Nix, tools and global packages
+# Pull the dotfiles repo and apply it, then update Nix, tools and global packages
 [group('all')]
 [macos]
-update-full: update skills-update hm-update darwin-update sheldon-update mise-upgrade gh-ext-upgrade pkgs-update doctor
+update-full: update hm-update darwin-update sheldon-update mise-upgrade gh-ext-upgrade pkgs-update doctor
 
-# Pull the dotfiles repo and apply it, then update agent skills, Nix, tools and global packages
+# Pull the dotfiles repo and apply it, then update Nix, tools and global packages
 [group('all')]
 [linux]
-update-full: update skills-update hm-update sheldon-update mise-upgrade gh-ext-upgrade pkgs-update doctor
+update-full: update hm-update sheldon-update mise-upgrade gh-ext-upgrade pkgs-update doctor
 
-# Pull the dotfiles repo and apply it, then update agent skills, Nix, tools and global packages
+# Pull the dotfiles repo and apply it, then update Nix, tools and global packages
 [group('all')]
 [windows]
-update-full: update skills-update gh-ext-upgrade pkgs-update doctor
+update-full: update gh-ext-upgrade pkgs-update doctor
 
 # Apply the source state to $HOME (extra args go to chezmoi apply)
 [group('chezmoi')]
@@ -56,10 +56,16 @@ status:
 skills-check:
     {{ uv_script }} scripts/update_agent_skills.py --check
 
-# Review, bump and commit third-party agent skill revs, then install them
+# Print patched diffs and review IDs for the /skills-update skill
 [group('skills')]
-skills-update *args:
-    {{ uv_script }} scripts/update_agent_skills.py {{ args }}
+skills-update:
+    {{ uv_script }} scripts/update_agent_skills.py
+
+# Apply and install the updates approved in /skills-update
+[group('skills')]
+skills-apply +reviews:
+    {{ if reviews =~ '^([a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+@[0-9a-f]{64})( [a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+@[0-9a-f]{64})*$' { "" } else { error("expected review IDs from skills-update") } }}
+    {{ uv_script }} scripts/update_agent_skills.py --reviewed {{ reviews }}
     {{ uv_script }} scripts/install_agent_skills.py
 
 # Install the third-party agent skills into ~/.claude/skills and ~/.agents/skills

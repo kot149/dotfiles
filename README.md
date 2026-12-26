@@ -123,8 +123,9 @@ The `dots` alias runs the repo [`justfile`](justfile) from anywhere.
 |---|---|
 | `dots` | List the tasks |
 | `dots update` | Pull the repo and apply it |
-| `dots update --all` | Also update agent skills, Nix, tools and global packages for the current OS |
-| `dots skills-update` | Review and bump third-party agent skill revs, then install them |
+| `dots update --all` | Also update Nix, tools and global packages for the current OS |
+| `dots skills-check` | List upstream skill updates without changing pins |
+| `dots skills-update` | Print patched diffs and review IDs without changing pins |
 | `dots doctor` | Report stale ignore entries, missing tools, untrusted Codex hooks and unmanaged skills |
 | `dots test` | Run the repo checks |
 
@@ -133,6 +134,8 @@ The `dots` alias runs the repo [`justfile`](justfile) from anywhere.
 ## AI agent configuration
 
 The hooks, permission lists and skills for Claude Code, Codex CLI, opencode and Antigravity are generated from single sources under [`.chezmoitemplates/`](.chezmoitemplates) and [`.chezmoidata/`](.chezmoidata). [`AGENTS.md`](AGENTS.md) documents the layout and the rules.
+
+`dots update` (including `--all` and `--full`) syncs the pins already committed to this repo. To upgrade third-party skills, invoke the `skills-update` skill in your AI agent. The agent reviews each patched diff for security risks, reports its findings and asks which safe updates to commit and install. If a selected revision or diff changes, review it again.
 
 ### Customizing third-party skills
 

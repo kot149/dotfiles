@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skills Update"
+  short_description: "Review third-party skill diffs for security risks before updating."
+  default_prompt: "Review third-party skill updates and ask which safe changes to install."
