@@ -773,7 +773,7 @@ const FIELD_CHECK_ADVICE =
   " (例: 「実地確認した」→「`chezmoi apply` を実行し、生成されたファイルに設定が入っていることを確認した」)";
 
 const FIRST_PERSON_ADVICE =
-  "「自分なら」「私なら」→ 一人称の前置きを省き、提案と理由を直接書く" +
+  "「自分なら」「私なら」「個人的には」→ 一人称の前置きを省き、提案と理由を直接書く" +
   " (例: 「私なら以下の順序で進めます」→「次の順序をおすすめします」)";
 
 // 表記そのもので拾う語と、その指摘。
@@ -781,6 +781,7 @@ const TEXT_RULES = [
   [CANON_WORDS, CANON_ADVICE],
   [FIELD_CHECK_WORDS, FIELD_CHECK_ADVICE],
   [/(?:自分|私|僕|わたし|ぼく)(?:なら(?!では|ず|ぬ|び)|だったら|であれば)/g, FIRST_PERSON_ADVICE],
+  [/個人的には/g, FIRST_PERSON_ADVICE],
 ];
 
 const PIN_ADVICE =
