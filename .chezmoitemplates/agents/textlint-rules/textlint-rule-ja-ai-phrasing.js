@@ -798,6 +798,10 @@ const LEAD_LABEL_ADVICE =
   "行頭の「結論:」のようなラベル → ラベルを外して本文をそのまま書くか、文に溶かす" +
   " (例: 「結論: この方式を採用する」→「この方式を採用する」/「結論としては、この方式を採用する」)";
 
+const HEADING_POLITE_ENDING = /(?:です|ます)(?=[。！？!?]*[*_~]*[ \t]*(?:#+[ \t]*)?(?:\r?\n[=-]+)?$)/;
+const HEADING_POLITE_ADVICE =
+  "「です」「ます」で終わる見出し → 見出しは「両方式の併用」のように短くし、提案と根拠は本文に書く";
+
 // 見出しに付けた括弧の補足。空の () は補足ではないので対象外で、丸括弧は半角と全角の両方を見る。
 const HEADING_PARENTHETICAL = /[(（][^)）\n]*[^\s()（）][^)）\n]*[)）]/g;
 const HEADING_PARENTHETICAL_ADVICE =
@@ -1014,8 +1018,13 @@ function linter(context) {
     );
   };
 
-  /** Only the Str children are inspected, so a code span such as `useState()` is left alone. */
   const checkHeading = (node) => {
+    const ending = getSource(node).match(HEADING_POLITE_ENDING);
+    if (ending) {
+      const range = [ending.index, ending.index + ending[0].length];
+      report(node, new RuleError(HEADING_POLITE_ADVICE, { padding: locator.range(range) }));
+    }
+    /** Only the Str children are inspected, so a code span such as `useState()` is left alone. */
     for (const child of node.children ?? []) {
       if (child.type !== Syntax.Str) continue;
       for (const match of getSource(child).matchAll(HEADING_PARENTHETICAL)) {
