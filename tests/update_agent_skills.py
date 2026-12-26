@@ -139,8 +139,8 @@ def invoke(*args: str, error: str | None = None) -> str:
             check(f"error: {error}", error in str(exc), True)
         else:
             check("no unexpected success", error, None)
-        output.flush()
-        return output.buffer.getvalue().decode()
+        output.seek(0)
+        return output.read()
 
 
 # Candidate archives are patched with real git apply before main mutates the pin.
