@@ -33,6 +33,10 @@ def patch_path(name: str, source: Path = ROOT) -> Path:
     return source / "scripts" / "agent-skill-patches" / f"{name}.patch"
 
 
+def skill_rev(entry: dict, name: str) -> str:
+    return entry.get("patch_revs", {}).get(name, entry["rev"])
+
+
 def skill_path(entry: dict, name: str) -> str:
     prefix = entry.get("prefix", "")
     if entry.get("flat", False):
@@ -164,10 +168,11 @@ def install(source: Path, home: Path, cache: Path, url: str) -> int:
             patch = patch_path(name, source)
             patch = patch if patch.is_file() else None
             digest = hashlib.sha256(patch.read_bytes()).hexdigest() if patch else ""
-            key = f"{entry['repo']}@{entry['rev']}:{path}:{digest}"
+            rev = skill_rev(entry, name)
+            key = f"{entry['repo']}@{rev}:{path}:{digest}"
             for agent in entry["agents"]:
                 target = f".{agent}/skills/{name}"
-                repos.setdefault((entry["repo"], entry["rev"]), {})[target] = (path, patch, key)
+                repos.setdefault((entry["repo"], rev), {})[target] = (path, patch, key)
     declared = {target for targets in repos.values() for target in targets}
 
     failed = False

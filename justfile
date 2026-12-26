@@ -61,7 +61,7 @@ skills-check:
 skills-update:
     {{ uv_script }} scripts/update_agent_skills.py
 
-# Apply and install the updates approved in /skills-update
+# Apply and install reviewed updates from /skills-update
 [group('skills')]
 skills-apply +reviews:
     {{ if reviews =~ '^([a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+@[0-9a-f]{64})( [a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+@[0-9a-f]{64})*$' { "" } else { error("expected review IDs from skills-update") } }}

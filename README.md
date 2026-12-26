@@ -135,13 +135,13 @@ The `dots` alias runs the repo [`justfile`](justfile) from anywhere.
 
 The hooks, permission lists and skills for Claude Code, Codex CLI, opencode and Antigravity are generated from single sources under [`.chezmoitemplates/`](.chezmoitemplates) and [`.chezmoidata/`](.chezmoidata). [`AGENTS.md`](AGENTS.md) documents the layout and the rules.
 
-`dots update` (including `--all` and `--full`) syncs the pins already committed to this repo. To upgrade third-party skills, invoke the `skills-update` skill in your AI agent. The agent reviews each patched diff for security risks, reports its findings and asks which safe updates to commit and install. If a selected revision or diff changes, review it again.
+`dots update` (including `--all` and `--full`) syncs the pins already committed to this repo. Invoke `skills-update` in your AI agent to review, commit and install all eligible third-party skill updates without confirmation. The agent reports results and cautions afterward. Only concrete evidence of a critical threat, such as credential theft, blocks an update on security grounds. Ask for a review only to inspect changes without applying them.
 
 ### Customizing third-party skills
 
 Third-party skills are pinned in [`.chezmoidata/agent-skills.toml`](.chezmoidata/agent-skills.toml). To change one, put a unified diff against the pinned rev in [`scripts/agent-skill-patches/`](scripts/agent-skill-patches) as `<skill-name>.patch` (paths relative to the skill root, e.g. `a/SKILL.md`), then run `dots skills-install`. Do not edit the installed copies.
 
-If a patch no longer applies, the installer and `dots skills-update` fail for that repo and leave its installed skills and pins unchanged. Adapt the patch to the new upstream and retry.
+If an upstream update breaks a patch, `skills-update` tries to repair it or removes it if upstream already includes the customization. If repair fails, only that skill stays at its current revision. The agent continues updating the others, including skills from the same repository.
 
 ## Managing OS-specific files
 

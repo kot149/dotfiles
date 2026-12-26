@@ -161,6 +161,9 @@ def check_agent_skills(entries: list[dict]) -> list[str]:
         if not REV_RE.match(rev):
             problems.append(f"{repo}: rev {rev!r} is not a 40-character SHA")
         revs[repo].add(rev)
+        for name, pinned in entry.get("patch_revs", {}).items():
+            if name not in entry["names"] or not REV_RE.fullmatch(pinned):
+                problems.append(f"{repo}: invalid patch pin for {name!r}: {pinned!r}")
     for repo, pinned in sorted(revs.items()):
         if len(pinned) > 1:
             problems.append(f"{repo}: pinned at several revs ({', '.join(sorted(pinned))})")

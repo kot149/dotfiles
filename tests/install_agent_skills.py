@@ -210,6 +210,19 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn("extra", result.stdout)
         self.assertEqual(len(requests), 1)
 
+        (served / "owner/demo/new.tar.gz").write_bytes(
+            archive({"demo-new/skills/demo/SKILL.md": b"Conflict\n", "demo-new/skills/extra/SKILL.md": b"Updated\n"})
+        )
+        data.write_text(
+            entry.format(names='"demo", "extra"').replace('rev = "fixed"', 'rev = "new"')
+            + 'patch_revs = { demo = "fixed" }\n',
+            encoding="utf-8",
+        )
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([p.read_text(encoding="utf-8") for p in targets], ["自然な日本語\n"] * 2)
+        self.assertEqual((home / ".agents/skills/extra/SKILL.md").read_text(encoding="utf-8"), "Updated\n")
+
         installed_patch.write_text(patch_text("Missing anchor\n", "日本語\n"), encoding="utf-8")
         result = run()
         self.assertNotEqual(result.returncode, 0)

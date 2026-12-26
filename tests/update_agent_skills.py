@@ -14,6 +14,8 @@ import contextlib
 import functools
 import importlib.util
 import io
+import os
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -185,14 +187,104 @@ with tempfile.TemporaryDirectory(prefix="skill-update-preflight-") as temporary:
         ):
             invoke("--reviewed", token, error="changed since review")
         with patch.object(module, "download", side_effect=functools.partial(write_archive, b"Conflict\n")):
-            invoke("--reviewed", token, error="demo.patch")
+            invoke("--reviewed", token, error="no longer available")
         check("failed reviews leave pins unchanged", data_file.read_bytes(), initial)
         with (
             patch.object(module, "download", side_effect=functools.partial(write_archive, b"New\nContext\nEnglish\n")),
-            patch.object(module, "git", return_value=type("Result", (), {"stdout": ""})()),
+            patch.object(module, "git", return_value=subprocess.CompletedProcess([], 0, stdout="")),
         ):
             invoke("--reviewed", token, "--no-commit")
             check("matching review applies", data_file.read_bytes(), initial.replace(A.encode(), B.encode()))
+
+        repairs = directory / "repairs"
+        repairs.mkdir()
+        proposal = repairs / local_patch.name
+        original = local_patch.read_bytes()
+        adapted = original.replace(b" Context", b" Revised")
+        for upstream, replacement in [
+            (b"New\nRevised\nEnglish\n", adapted),
+            (b"Old\nContext\nJapanese\n", b""),
+        ]:
+            data_file.write_bytes(initial)
+            local_patch.write_bytes(original)
+            with (
+                patch.dict(os.environ, SKILL_REPAIR_DIR=str(repairs)),
+                patch.object(module, "download", side_effect=functools.partial(write_archive, upstream)),
+            ):
+                conflict = invoke()
+                check("conflict reports skill", "PATCH CONFLICT: demo at new revision" in conflict, True)
+                check("no approval for conflicted skill", "Review ID:" in conflict, False)
+                proposal.write_bytes(replacement)
+                preview = invoke()
+                reviewed = preview.split("Review ID: ")[1].strip()
+                check("preview keeps original patch", local_patch.read_bytes(), original)
+                if replacement:
+                    check("review compares customized versions", "+Revised\n     Japanese" in preview, True)
+                    proposal.write_bytes(b"")
+                    invoke("--reviewed", reviewed, error="changed since review")
+                    proposal.write_bytes(replacement)
+                else:
+                    check("upstream absorbed customization", "Remove demo.patch" in preview, True)
+                with patch.object(
+                    module, "git", return_value=subprocess.CompletedProcess([], 0, stdout=" M demo.patch")
+                ):
+                    invoke("--reviewed", reviewed, error="uncommitted")
+                check("dirty patch preserved", local_patch.read_bytes(), original)
+                check("dirty patch prevents bump", data_file.read_bytes(), initial)
+                with patch.object(module, "git", return_value=subprocess.CompletedProcess([], 0, stdout="")) as git:
+                    invoke("--reviewed", reviewed)
+                    check("commit includes patch and pin", git.call_args.args[-2:], (data_file.name, str(local_patch)))
+                check("repair bumps pin", data_file.read_bytes(), initial.replace(A.encode(), B.encode()))
+                check(
+                    "approved patch installed",
+                    local_patch.read_bytes() if local_patch.exists() else None,
+                    replacement or None,
+                )
+                proposal.unlink()
+
+    def mixed_archive(url: str, target: Path) -> None:
+        old = A in url
+        with tarfile.open(target, "w:gz") as output:
+            for name in ("demo", "sibling", "other"):
+                body = b"Old\nContext\nEnglish\n" if old else f"New {name}\n".encode()
+                member = tarfile.TarInfo(f"repo/skills/{name}/SKILL.md")
+                member.size = len(body)
+                output.addfile(member, io.BytesIO(body))
+
+    local_patch.write_bytes(original)
+    other = initial.replace(b"demo", b"other")
+    with (
+        patch.object(module, "DATA_FILE", data_file),
+        patch.object(module, "patch_path", side_effect=lambda name: directory / f"{name}.patch"),
+        patch.object(module, "download", side_effect=mixed_archive),
+        patch.object(module, "git", return_value=subprocess.CompletedProcess([], 0, stdout="")),
+        patch.object(
+            module,
+            "find_updates",
+            return_value=[candidate, dict(candidate, repo="owner/other", label="other", targets=[(1, A)])],
+        ),
+    ):
+        for shared in (False, True):
+            first = initial.replace(b'["demo"]', b'["demo", "sibling"]') if shared else initial
+            data_file.write_bytes(first + other)
+            preview = invoke()
+            ids = [line.split(": ")[1] for line in preview.splitlines() if line.startswith("Review ID: ")]
+            check("only reviewable repositories offered", len(ids), 2 if shared else 1)
+            check("broken skill excluded from diff", "+New demo" in preview, False)
+            check("sibling diff included", "+New sibling" in preview, shared)
+            invoke("--reviewed", *ids, "--no-commit")
+            pinned, unrelated = tomllib.loads(data_file.read_text())["agent_skills"]
+            check("unrelated repo advances", unrelated["rev"], B)
+            check("failed skill keeps rev", module.skill_rev(pinned, "demo"), A)
+            if shared:
+                check("sibling advances", module.skill_rev(pinned, "sibling"), B)
+                with patch.object(
+                    module, "list_files", side_effect=lambda repo, rev, path: {"skills/demo/SKILL.md": rev}
+                ):
+                    _, retry = module.check_entry(0, pinned, B)
+                check("retry held skill at same HEAD", retry["changes"], [("modified", "skills/demo/SKILL.md")])
+                restored = module.apply_updates(data_file.read_text(), [dict(candidate, targets=[(0, B)], held={})])
+                check("successful retry clears hold", "patch_revs" in restored, False)
 
 print(f"{checks - len(failures)}/{checks} passed")
 for failure in failures:
