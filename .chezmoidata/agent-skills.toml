@@ -100,14 +100,6 @@ prefix = "skills"
 names = ["install-anti-slop"]
 agents = ["claude", "agents"]
 
-# The skill drives the separate `suiko` CLI; without it the skill falls back to its bundled manual checklist.
-[[agent_skills]]
-repo = "nwiizo/suiko"
-rev = "66bfaa22fe8f3ff7232f0a115e89876bd45f674a"
-prefix = "skills"
-names = ["suiko"]
-agents = ["claude", "agents"]
-
 [[agent_skills]]
 repo = "nanaism/yomiyasu"
 rev = "c39bffbcac7461f8d93c4f7c0c379d691ad947bc"

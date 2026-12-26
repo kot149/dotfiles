@@ -28,6 +28,10 @@
 .claude/skills/meta-review
 .agents/skills/meta-review
 
+# Retired third-party skills.
+.claude/skills/suiko
+.agents/skills/suiko
+
 # Generic skills that went unused.
 .claude/skills/bugfix
 .agents/skills/bugfix
