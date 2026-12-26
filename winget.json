@@ -310,6 +310,9 @@
 					"PackageIdentifier" : "oss-winget.gperf"
 				},
 				{
+					"PackageIdentifier" : "pnpm.pnpm"
+				},
+				{
 					"PackageIdentifier" : "sharkdp.bat"
 				},
 				{
