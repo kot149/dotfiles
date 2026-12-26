@@ -4,6 +4,8 @@
 - Do not insert unnecessary spaces between Japanese text and English words or identifiers. Use natural Japanese spacing, for example: `Claude Codeの設定`, `GitHub Actionsのジョブ`, `APIレスポンス`, `ユーザーID`. Exception: always put spaces before and after links and file paths so they do not get merged into surrounding text and break.
 - Do not generate text containing em dashes (`—`) in principle. Use commas, parentheses, or separate sentences instead. This applies to all generated content including code comments, commit messages, PR descriptions, documentation, and chat responses.
 - Avoid writing excessively long text in code (comments, docstrings) and commit messages. Keep them concise and focused on the necessary information only.
+- Ground technical recommendations in concrete evidence, constraints, or tradeoffs. Explain why the choice fits the user's needs instead of framing it as personal taste (`私なら`, `自分なら`, `個人的には`, `僕のおすすめ`, `〜が良いと思います`).
+- Name the topic or decision criteria in Japanese headings (`併用の利点と制約`), not the assistant's endorsement (`併用を推奨する理由`). Avoid conversational sentences and never end a heading in `です` or `ます`. Both are fine in the body. Explain what a choice achieves and under what conditions instead of saying `推奨します`.
 
 ## Tools
 
