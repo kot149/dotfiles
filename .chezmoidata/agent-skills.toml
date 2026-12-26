@@ -71,7 +71,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "5bcbabacf49c8158152a05ce361e0b5b846dd888"
+rev = "688f28b1fffc493a91d0d92f4a41ec1a8a853194"
 prefix = "skills/productivity"
 names = ["grilling"]
 agents = ["claude", "agents"]
@@ -79,7 +79,7 @@ agents = ["claude", "agents"]
 # grill-with-docs は grilling と domain-modeling を呼び出すだけのスキルなので、domain-modeling も併せて入れる。
 [[agent_skills]]
 repo = "mattpocock/skills"
-rev = "5bcbabacf49c8158152a05ce361e0b5b846dd888"
+rev = "688f28b1fffc493a91d0d92f4a41ec1a8a853194"
 prefix = "skills/engineering"
 names = ["grill-with-docs", "domain-modeling"]
 agents = ["claude", "agents"]
@@ -110,7 +110,7 @@ agents = ["claude", "agents"]
 
 [[agent_skills]]
 repo = "nanaism/yomiyasu"
-rev = "d0cb703cbca12320bbd800bd7a3ec3fd35a03288"
+rev = "c39bffbcac7461f8d93c4f7c0c379d691ad947bc"
 prefix = "skills"
 names = ["yomiyasu"]
 agents = ["claude", "agents"]
@@ -145,7 +145,7 @@ agents = ["claude", "agents"]
 # Orca ADE (https://www.onorca.dev). Orca scans ~/.claude/skills, ~/.agents/skills and ~/.codex/skills itself, so the two stores above are enough. `jira-tickets` / `linear-tickets` are the legacy names of `orca-jira` / `orca-linear` and ship only to let existing installs converge, so they stay out; a fresh install is not one of them. The `orca-emulator*` skills drive a mobile device/simulator and are left out too.
 [[agent_skills]]
 repo = "stablyai/orca"
-rev = "af07c54e59a26de2522bb77fea500a186727a36c"
+rev = "0e75d7b41820498ceac32105833e8bf60517567b"
 prefix = "skills"
 names = [
   "orca-cli",
