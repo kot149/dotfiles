@@ -152,6 +152,17 @@ echo "\${GH_TOKEN:-\${GITHUB_TOKEN:-active}} $*" >> "$GH_LOG"
 case "$1 $2" in
   "auth token") [[ -z "$FAIL_AUTH" ]] || exit 1; echo "token-\${!#}" ;;
   "api user") echo me ;;
+  "event listen")
+    [[ "$REVIEW_MODE" != fallback ]] || exit 1
+    [[ "$REVIEW_MODE" != event ]] || echo com.github.pull_request.review.submitted.v1
+    exec sleep 20 ;;
+  "api repos/org/repo/pulls/123") echo "open abc" ;;
+  "api --paginate")
+    if [[ "$3" == */pulls/123/comments* ]]; then
+      echo '[{"user":{"login":"alice"},"created_at":"2099-01-01T00:00:00Z","body":"inline reply"}]'
+    else
+      echo '[]'
+    fi ;;
   *check-runs*) echo '{"check_runs":[{"name":"build","status":"completed","conclusion":"success"}]}' ;;
   *status*) echo '{"statuses":[]}' ;;
   *) exit 1 ;;
@@ -198,6 +209,16 @@ git("config", "core.sshCommand", "ssh -o ProxyCommand=invalid");
 assert.match(watch("git push", sshOutput), /Unsupported Git SSH command/);
 git("config", "--unset", "core.sshCommand");
 console.log("OK   GitHub watcher remote and account selection");
+
+for (const mode of ["event", "fallback", "quiet"]) {
+  const output = watch("gh pr comment 123 -R org/repo -b ok", "", {
+    WATCH_GITHUB_REVIEW_TIMEOUT: "15", WATCH_GITHUB_REVIEW_SETTLE: "0",
+    WATCH_GITHUB_REVIEW_INTERVAL: mode === "event" ? "10" : "1", REVIEW_MODE: mode,
+  }, 2);
+  assert.match(output, /token-work event listen --resource https:\/\/github.com\/org\/repo\/pull\/123 /);
+  assert.match(output, /review comment by alice.*inline reply/, mode);
+}
+console.log("OK   GitHub review events, unavailable listener and quiet stream");
 
 // Deterministic hooks check the exact payloads and how each answer is applied.
 fs.writeFileSync(path.join(hookDir, "fixture.js"), `

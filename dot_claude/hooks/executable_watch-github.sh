@@ -394,6 +394,64 @@ fetch_checks() {
             state: ({"pending": "pending", "success": "pass"}[.state] // "fail")})]'
 }
 
+stop_listeners() {
+    local pid
+    for pid in "${listeners[@]}"; do
+        kill "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+    done
+    listeners=()
+    exec 3>&-
+}
+
+start_listeners() {
+    local dir t repo pr
+    dir=$(mktemp -d "$STATE_DIR/events.XXXXXXXX") || return 1
+    if ! mkfifo "$dir/events" 2>/dev/null || ! exec 3<>"$dir/events"; then
+        rmdir "$dir"
+        return 1
+    fi
+    rm "$dir/events"
+    rmdir "$dir"
+    trap stop_listeners EXIT
+    for t in "${watched[@]}"; do
+        read -r repo pr _ <<<"$t"
+        (
+            [[ -z "$watch_token" ]] || export GH_HOST=github.com GH_TOKEN="$watch_token"
+            exec gh event listen --resource "https://github.com/$repo/pull/$pr" --follow \
+                --timeout "${REVIEW_TIMEOUT}s" --jq '.type' \
+                --event com.github.pull_request.review.submitted.v1 \
+                --event com.github.pull_request.comment.created.v1 \
+                --event com.github.pull_request.state.changed.v1 \
+                --event com.github.pull_request.check_suite.status.changed.v1
+        ) >&3 3>&- 2>/dev/null &
+        listeners+=("$!")
+    done
+}
+
+# Inline replies and events missed during reconnects need a periodic API read.
+wait_for_review() {
+    local pid delay remaining
+    while ((${#listeners[@]})); do
+        remaining=$((start + REVIEW_TIMEOUT - SECONDS))
+        ((remaining > 0)) || return 0
+        delay=$((next_check - SECONDS))
+        ((delay <= remaining)) || delay=$remaining
+        ((delay > 0)) || return 0
+        ((delay <= 5)) || delay=5
+        if IFS= read -r -t "$delay" -u 3 _; then
+            return 0
+        fi
+        for pid in "${listeners[@]}"; do
+            if ! kill -0 "$pid" 2>/dev/null; then
+                stop_listeners
+                return 0
+            fi
+        done
+    done
+    sleep "$REVIEW_INTERVAL"
+}
+
 watch_review() {
     local t repo pr info me since all seen=$NL count=0 start=$SECONDS
     local -a watched=()
@@ -415,9 +473,19 @@ watch_review() {
     done
     ((${#watched[@]})) || exit 0
 
+    ((REVIEW_TIMEOUT > 0)) || return 0
+    listeners=()
+    local next_check=$((SECONDS + REVIEW_INTERVAL)) previous
+    start_listeners
     while ((SECONDS - start < REVIEW_TIMEOUT)); do
-        sleep "$REVIEW_INTERVAL"
+        wait_for_review
+        previous=${#watched[@]}
         collect_review || exit 0
+        if ((${#listeners[@]} && previous != ${#watched[@]})); then
+            stop_listeners
+            start_listeners
+        fi
+        next_check=$((SECONDS + 300))
         [[ -n "$all" ]] || continue
         # Reviewers often answer several threads in a row; collect them before waking.
         if ((count == 0)); then
