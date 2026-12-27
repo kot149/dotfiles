@@ -152,11 +152,13 @@ If conflicts were resolved manually, the tree may legitimately differ by the res
 手動解決による差分は以下の通りです。解決内容と一致しているかご確認ください:
 ```
 
-### 9. The user performs the force push
+### 9. Restore the stash, handle any requested push and report
 
-After autosquash the history diverges from the remote, so a force push is needed, but **the AI must never run a force push**. The user runs it themselves.
+First restore anything stashed in step 1 with `git stash pop`.
 
-When autosquash completes, first restore anything stashed in step 1 with `git stash pop`, then present the following to the user in Japanese, filling in the bracketed values:
+{{ includeTemplate "agents/skills/_shared/push.md" . }}
+
+Present the following to the user in Japanese, filling in the bracketed values:
 
 ```
 autosquash が完了しました。
@@ -164,7 +166,7 @@ autosquash が完了しました。
 復元用refは削除せずに残しています。不要になった場合はご自身の判断で削除してください。
 検証結果: <VERIFICATION_RESULT_FROM_STEP_8>
 <IF_STASHED_IN_STEP_1: スタッシュを `git stash pop` で戻しました。>
-必要であれば、ユーザー自身で `git push --force-with-lease origin HEAD` を実行してください (--force-with-lease を推奨します)。
+<IF_PUSH_REQUESTED: push先と結果>
 ```
 
 The report must cover only the following points:
@@ -173,9 +175,7 @@ The report must cover only the following points:
 - The recovery ref and original HEAD SHA. Keep the ref until the user explicitly chooses deletion.
 - The step 8 verification result (whether the trees match)
 - If anything was stashed in step 1, that it has been restored
-- Ask them to run `git push --force-with-lease origin HEAD` themselves if needed (only mention that `--force-with-lease` is recommended)
-
-Do not run any `git push` commands inside this skill.
+- If a push was requested, its destination and result
 
 List checkpoints with `git for-each-ref --format='%(refname) %(objectname:short)' refs/backup/autosquash/`. After preserving current work and appropriately ending any in-progress operation, approved recovery uses `git reset --hard "<BACKUP_REF>"`; account separately for any stash from step 1. Delete only the chosen checkpoint with `git update-ref -d "<BACKUP_REF>"` when the user explicitly decides it is no longer needed.
 

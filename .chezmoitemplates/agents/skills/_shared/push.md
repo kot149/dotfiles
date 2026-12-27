@@ -1,0 +1,3 @@
+Push only when the user explicitly requests it, either with the task or afterward. Approval to rewrite history alone is not a push request. After verification passes, carry out the requested push and report the destination and result. Ask if the destination is unclear.
+
+Use a normal push for a new branch or fast-forward. A request to push the approved rewrite also covers a necessary force push. Verify that the remote tip belongs to the original history being replaced, then use `git push --force-with-lease=refs/heads/<branch>:<verified-tip> <remote> HEAD:refs/heads/<branch>`. Never use plain `--force`. If the remote has unexpected commits or the lease fails, stop and report the divergence. Respect hook prompts.

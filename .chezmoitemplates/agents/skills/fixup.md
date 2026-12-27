@@ -165,7 +165,7 @@ With `--autosquash`, present the following trailing lines to the user in Japanes
 
 ```
 base: origin/<BASE>（起点: <MB> = ブランチの分岐点コミット）
-fixupコミットを積んだ後、そのまま autosquash で履歴を統合します（SHAが変わるため force push が必要になります）。
+fixupコミットを積んだ後、そのまま autosquash で履歴を統合します。
 ```
 
 With method B, present the following trailing lines to the user in Japanese instead:
@@ -174,7 +174,7 @@ With method B, present the following trailing lines to the user in Japanese inst
 方法: B / git history fixup（履歴を直接書き換え）
 - 対象コミットより後の子孫コミットはSHAが変わります
 - 書き換え前に専用refへ元のHEADと作業内容（ステージ状態・未追跡ファイルを含む）を保存します
-- 完了後は force push（--force-with-lease）が必要になります
+- push済みの履歴を書き換える場合、リモートへの反映にはforce pushが必要です
 ```
 
 ### 7-A. Method A: create the fixup commits
@@ -308,7 +308,11 @@ For method B:
   ```
   Only the intended fixup changes should appear. Compare the final tracked tree with the saved worktree tree as well (`git diff "<WORKTREE_REF>^{tree}" HEAD --`); it must match when all tracked changes were included. Account separately for any agreed leftovers and newly committed untracked files. On an unexpected diff, report it in Japanese and **do not fix it yourself**: `"想定外の差分があります: <DIFF>。こちらでは修正しませんので確認してください。"`
 
-### 9. Completion report
+### 9. Handle any requested push and report
+
+With `--autosquash`, defer the push to step 10. Otherwise:
+
+{{ includeTemplate "agents/skills/_shared/push.md" . }}
 
 For method A, present the following report template to the user in Japanese (fill in commits):
 
@@ -317,7 +321,7 @@ For method A, present the following report template to the user in Japanese (fil
 - <sha> fixup! <original commit title>
 
 履歴の統合には autosquash スキルが必要です（--autosquash 指定時はステップ10に続くため不要です）。
-pushはご自身でお願いします（このスキルではpushしません。autosquash後は force push が必要になります）。
+<IF_PUSH_REQUESTED_WITHOUT_AUTOSQUASH: push先と結果>
 ```
 
 For method B, present the following report template to the user in Japanese (fill in log, refs, SHA):
@@ -328,7 +332,7 @@ For method B, present the following report template to the user in Japanese (fil
 
 復元用HEAD ref: <BACKUP_REF>（元のHEAD: <ORIGINAL_SHA>）
 復元用作業内容ref: <WORKTREE_REF>（元のステージ状態・未追跡ファイルを含む）
-SHAが変わったため、pushには git push --force-with-lease が必要です。pushはご自身でお願いします（このスキルではpushしません）。
+<IF_PUSH_REQUESTED: push先と結果>
 復元用refは削除せず残しています。復元にはHEADのresetに加えて作業内容のapplyが必要です（B-5参照）。
 ```
 
@@ -340,13 +344,13 @@ Run only when `--autosquash` was passed. After the step 8 check passes and the w
 
 If autosquash fails midway (conflicts, etc.), follow the failure procedure on the autosquash skill side. **The fixup commits are already created, so do not revert them on your own.** Present the following to the user in Japanese: `"autosquashで失敗しましたが、fixupコミットは作成済みのため戻しません。autosquash側の失敗手順に従ってください。"`
 
-After completion, present the following report template to the user in Japanese (fill in log). **This skill does not push.**
+Pass any explicit push request to [[autosquash]] so it pushes only the verified final history. After completion, report in Japanese:
 
 ```
 autosquash後の履歴（git log --oneline <MB>..HEAD）:
 <LOG>
 
-SHAが変わったため force push が必要になります。pushはご自身でお願いします（このスキルではpushしません）。
+<IF_PUSH_REQUESTED: push先と結果>
 ```
 
 ## Notes
@@ -356,7 +360,6 @@ SHAが変わったため force push が必要になります。pushはご自身�
 - **Do not fixup into existing `fixup!` / `squash!` commits.** They are themselves tied to an original commit, so double fixup only causes confusion.
 - **Always verify staged content after splitting per hunk.** Splitting via patch can sweep in the wrong hunk, so confirm with `git diff --cached` that only the intended hunks are staged before committing.
 - **Do not use `git add -A` / `git add .`.** Always specify files explicitly (prevents accidental commits of files like `.env`).
-- **Do not force-push.** Pushing after autosquash / history rewrite is the user's responsibility.
 - **Method B rewrites history destructively.** Always save both recovery refs before changing the index, and confirm with `--dry-run`. It cannot be used on history containing merge commits, so stop and ask the user whether to switch to method A when `git log --merges <MB>..HEAD` returns hits (see Arguments).
 - **Method B uses `--update-refs=head` by default.** Dedicated recovery refs do not grant permission to rewrite other local branches.
 - **With method A, split fixup commits by unit of meaning even for the same owning commit.** One commit per review comment (see 4-4).

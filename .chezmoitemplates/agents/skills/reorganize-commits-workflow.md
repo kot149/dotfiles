@@ -252,7 +252,9 @@ HEAD_TREE=$(git rev-parse "HEAD^{tree}")
 
 This does not verify that each commit builds and tests cleanly. When needed, point the user to `git rebase --exec '<test command>' <MB>`.
 
-### 9. Report the results
+### 9. Handle any requested push and report the results
+
+{{ includeTemplate "agents/skills/_shared/push.md" . }}
 
 Present the following to the user in Japanese (fill in refs, SHAs, and verification result):
 
@@ -262,14 +264,13 @@ Present the following to the user in Japanese (fill in refs, SHAs, and verificat
 - 整理前: `git log --oneline <MB>..<BACKUP_REF>` / 整理後: `git log --oneline <MB>..HEAD`
 - 検証結果: <ツリー一致 (TREE_MATCH) / ツリー不一致 (TREE_MISMATCH。ステップ8の結果を記載)>
 - 著者・コミッター・署名の照合結果: <結果>
-- force push が必要です。`git push --force-with-lease origin HEAD` はユーザー自身で実行してください (AI側では実行しません)。
+- push: <依頼があった場合のみ、送信先と結果>
 - 戻す場合: 現在の作業内容を退避し、進行中の操作を適切に終了してから、承認のうえ `git reset --hard "<BACKUP_REF>"`
 ```
 
 - The recovery ref (`${BACKUP_REF}`) and that it stays as-is (deletion is the user's later call)
 - The before/after history comparison (`git log --oneline <MB>..${BACKUP_REF}` vs `git log --oneline <MB>..HEAD`)
 - The tree-diff verification result (MATCH / MISMATCH)
-- That a force push is needed, and that **the AI does not force push** (`git push --force-with-lease origin HEAD` is for the user to run)
 - How to recover safely (step 8 prerequisites, then `git reset --hard "${BACKUP_REF}"`)
 
 ### 10. Recovery ref cleanup
@@ -280,7 +281,7 @@ Do not delete refs automatically. List saved checkpoints with:
 git for-each-ref --format='%(refname) %(objectname:short)' refs/backup/reorganize-commits/
 ```
 
-Once force push and behavior checks pass and the user explicitly chooses deletion, remove only the exact checkpoint ref:
+Once behavior checks and any requested push succeed and the user explicitly chooses deletion, remove only the exact checkpoint ref:
 
 ```bash
 git update-ref -d "${BACKUP_REF}"
@@ -297,6 +298,5 @@ git update-ref -d "${BACKUP_REF}"
 - **Always verify staged content after a hunk-level split.** Patch-based splitting can sweep in the wrong hunk, so confirm with `git diff --cached` that only the intended hunks are staged before committing
 - **Never use `git add -A` / `git add .`**
 - **Never rewrite pushed history without explicit user confirmation.** When `PUSHED > 0`, get approval via a selection prompt. When unpushed-only, a one-line notice is enough
-- **Never force push.** That is the user's job
 - When the range contains merge commits, reorganizing linearizes the history. Warn the user beforehand and get approval
 - When the branch only has accumulated `fixup!` / `squash!` commits, [[autosquash]] is safer and faster than this skill. To fold uncommitted changes into existing commits, use [[fixup]]

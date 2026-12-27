@@ -15,7 +15,7 @@ Read [the complete workflow](references/workflow.md) before acting. Follow its s
 
 - Work inside a Git repository with an `origin` remote. No merge, rebase or cherry-pick may be in progress.
 - Agree on how to handle uncommitted changes first. Never stash automatically.
-- Get explicit approval for the plan, protected branches and any already-published history. Never force push.
+- Get explicit approval for the plan, protected branches and any already-published history. Push only on explicit request, following step 9.
 
 ## Mandatory safeguards
 

@@ -95,13 +95,17 @@ Stage resolved files explicitly with `git add <FILE>` (never `git add -A` / `git
 
 ### 7. Verify and report
 
-Confirm the working tree is clean with `git status`. The report must cover only the following points.
+Confirm the working tree is clean with `git status`.
+
+{{ includeTemplate "agents/skills/_shared/push.md" . }}
+
+The report must cover only the following points.
 
 - Whether this was a rebase or a merge, and against which base
 - The list of resolved files
 - The backup branch name and the original HEAD SHA. On the joining path, that no backup was created, plus the `ORIG_HEAD` SHA instead
 - That `git status` is clean
-- For a rebase, that the history has diverged from the remote, so a force push is needed. The user runs `git push --force-with-lease origin HEAD` themselves
+- If a push was requested, its destination and result
 
 ## Notes
 
@@ -110,4 +114,3 @@ Confirm the working tree is clean with `git status`. The report must cover only 
 - **Starting a new rebase or merge on a protected branch requires explicit user authorization.** Ask before proceeding on `main` / `master` / `develop` or similar; otherwise stop. Joining a conflict that is already in progress on any branch is fine
 - **Always create a backup branch before starting a rebase or merge.** Do not delete it on your own; leave deletion to the user's later judgment
 - Do not use hook-disabling flags such as `--no-verify`
-- This skill never pushes
