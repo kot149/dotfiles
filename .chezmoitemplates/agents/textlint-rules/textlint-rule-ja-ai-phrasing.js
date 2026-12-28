@@ -1,5 +1,5 @@
 /**
- * Flag Claude-flavored Japanese phrasing: vague verbs, test red/green metaphors, English "pin" used as a Japanese verb, subjectless 「〜する案です」, 「作り」 for a structure, and parenthetical notes tacked onto a heading.
+ * Flag Claude-flavored Japanese phrasing: vague verbs, test red/green metaphors, English "pin" used as a Japanese verb, subjectless 「〜する案です」, 「作り」 for a structure, kana spellings of 仕方 and 方が, and parenthetical notes tacked onto a heading.
  *
  * Matching is done on the part of speech and the dictionary form of each token, so every conjugation is covered and same-kanji nouns (採用, 転倒) are not.
  */
@@ -474,6 +474,25 @@ const alignRule = {
   fix: (tokens, i) => ({ replacement: tokens[i].surface_form.replace("そろ", "揃") }),
 };
 
+const MANNER_ADVICE =
+  "「しかた」→ 単独なら「仕方」、動詞に付く「〜しかた」なら「〜し方」と書く" +
+  " (例: 「設定のしかた」→「設定の仕方」/「しかたがない」→「仕方がない」/「直しかた」→「直し方」)";
+const KANJI_END = /\p{Script=Han}$/u;
+
+/** 位置 i の直前に空白を挟まず連なるトークン。 */
+const adjacentPrev = (tokens, i) => {
+  const prev = tokens[i - 1];
+  return prev && prev.word_position + prev.surface_form.length === tokens[i].word_position ? prev : undefined;
+};
+
+/** kuromoji は「直しかた」を 直 + しかた、「話しかた」を 話し + かた に分けるので、どちらも動詞の「〜し方」にする。 */
+const fixManner = (tokens, i) => {
+  const prev = adjacentPrev(tokens, i)?.surface_form ?? "";
+  if (tokens[i].surface_form === "かた") return { replacement: "方" };
+  return { replacement: KANJI_END.test(prev) ? "し方" : "仕方" };
+};
+const COMPARISON_ADVICE = "「ほうが」→「方が」と書く (例: 「直したほうがいい」→「直した方がいい」)";
+
 const VERB_RULES = {
   寄せる: {
     advice:
@@ -660,6 +679,18 @@ const NOUN_RULES = {
   },
   形: { skip: isLiteralShape, advice: SHAPE_ADVICE },
   作り: { skip: (tokens, i) => !isStructureBuild(tokens, i), advice: BUILD_ADVICE },
+  しかた: { advice: MANNER_ADVICE, fix: fixManner },
+  かた: {
+    skip: (tokens, i) => !adjacentPrev(tokens, i)?.surface_form.endsWith("し"),
+    advice: MANNER_ADVICE,
+    fix: fixManner,
+  },
+  // 「ほうれん草」は一語になるので、ここに来るのは「〜のほう」「〜したほう」の形式名詞だけ。
+  ほう: {
+    skip: (tokens, i) => neighbor(tokens, i, 1).surface_form !== "が",
+    advice: COMPARISON_ADVICE,
+    fix: "方",
+  },
   旧版: { advice: EDITION_ADVICE, fix: "旧バージョン" },
   新版: { advice: EDITION_ADVICE, fix: "新バージョン" },
   帰結: {
@@ -966,7 +997,9 @@ function* findMatches(tokens) {
       const advice = typeof rule.advice === "function" ? rule.advice(tokens, i) : rule.advice;
       yield { ...hit, advice, ...fix };
     } else if (token.pos === "名詞" && NOUN_RULES[form] && !NOUN_RULES[form].skip?.(tokens, i)) {
-      yield { ...hit, advice: NOUN_RULES[form].advice, replacement: NOUN_RULES[form].fix };
+      const rule = NOUN_RULES[form];
+      const fix = typeof rule.fix === "function" ? rule.fix(tokens, i) : { replacement: rule.fix };
+      yield { ...hit, advice: rule.advice, ...fix };
     } else if (edition) {
       yield edition;
     } else if (quiet >= 0) {
