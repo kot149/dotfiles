@@ -3,18 +3,13 @@
  *
  *   bun run tests/hook-bridge-omp.js
  *
- * The template is rendered with `chezmoi execute-template`, its hook directory is pointed at a temporary copy of the hooks, and its handlers are called with omp-shaped events. The hooks' own cases live in tests/hooks.py and tests/writing-style.sh; these check the omp mapping. Skipped on Windows, where the extension is not installed.
+ * The template is rendered with `chezmoi execute-template`, its hook directory is pointed at a temporary copy of the hooks, and its handlers are called with omp-shaped events. The hooks' own cases live in tests/hooks.py and tests/writing-style.sh; these check the omp mapping.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-if (process.platform === "win32") {
-  console.log("SKIP omp hook bridge: the extension is not installed on Windows");
-  process.exit(0);
-}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hook-bridge-omp-")));
@@ -68,9 +63,19 @@ function context(cwd, { confirm, hasUI = true } = {}) {
 }
 
 const pluginFile = path.join(tmp, "hook-bridge.ts");
-fs.writeFileSync(pluginFile, source.replace(homeDirs, JSON.stringify([hookDir])));
+fs.writeFileSync(pluginFile, source.replace(homeDirs, JSON.stringify([hookDir])) + "\nexport { LAUNCHERS };\n");
+const { LAUNCHERS } = await import(pluginFile);
 const { handlers } = await load(pluginFile);
 for (const name of ["tool_call", "tool_result", "session_stop", "session_shutdown"]) assert.ok(handlers[name], name);
+
+const github = (command, options) =>
+  handlers.tool_call({ toolName: "bash", input: { command } }, context(uvProject, options));
+const create = "gh issue create --title test --body-file - <<'EOF'\nBody\nEOF";
+assert.match((await github(create, { confirm: false })).reason, /declined[\s\S]*gh issue create/);
+assert.equal(await github(create, { confirm: true }), undefined);
+assert.equal((await github(create, { hasUI: false })).block, true);
+assert.equal(await github("gh issue list", { hasUI: false }), undefined);
+console.log("OK   GitHub issue creation requires confirmation; listing issues does not");
 
 const prose = "判断は安全側に" + "倒す。";
 // [expected, omp tool, input, reason substring when blocked]
@@ -172,13 +177,19 @@ const log = path.join(tmp, "gh.log");
 function watch(command, stdout = "", extra = {}, expectedExit = command.startsWith("git") ? 2 : 0) {
   fs.writeFileSync(log, "");
   const input = { cwd: repo, tool_name: "Bash", tool_input: { command }, tool_response: { stdout } };
-  const result = Bun.spawnSync(["bash", path.join(hookDir, "watch-github.sh")], {
+  // Git Bash prepends its own tools to PATH at startup.
+  const result = Bun.spawnSync([...LAUNCHERS.bash, "-c", `
+    PATH="$PWD:$PATH"
+    [[ $(command -v ssh) == "$PWD/ssh" && $(command -v gh) == "$PWD/gh" ]] || exit 1
+    source hooks/watch-github.sh
+  `], {
+    cwd: tmp,
     stdin: Buffer.from(JSON.stringify(input)),
     env: {
-      ...process.env, PATH: `${tmp}:${process.env.PATH}`, TMPDIR: tmp, GH_TOKEN: "", GITHUB_TOKEN: "",
+      ...process.env, TMPDIR: tmp, GH_TOKEN: "", GITHUB_TOKEN: "",
       WATCH_GITHUB_CI_INTERVAL: "0", WATCH_GITHUB_REVIEW_TIMEOUT: "0", GH_LOG: log, ...extra,
     },
-    timeout: 3000,
+    timeout: 15_000,
   });
   assert.equal(result.exitCode, expectedExit, result.stderr.toString());
   return fs.readFileSync(log, "utf8") + result.stderr.toString();
