@@ -3,6 +3,13 @@
 {{- /* Managed keys win, so omp-owned keys (setupVersion, modelRoles set via /model, and anything omp's setup flow rewrites) are NOT managed; they survive every apply. */ -}}
 {{- $managed := `{
   "symbolPreset": "nerd",
+  "dev": {
+    "autoqa": false,
+    "autoqaConsent": "denied"
+  },
+  "telemetry": {
+    "otlpExportEnabled": false
+  },
   "extensionRenderers": {
     "assistantText": true
   },
