@@ -1,4 +1,6 @@
-{pkgs, ...}: {
+{pkgs, ...}: let
+  finderWindowSize = "{1400, 850}";
+in {
   # https://nix-darwin.github.io/nix-darwin/manual/index.html
 
   imports = [./custom-user-preferences.nix];
@@ -29,6 +31,7 @@
     defaults = {
       NSGlobalDomain.AppleShowAllExtensions = true;
       NSGlobalDomain.ApplePressAndHoldEnabled = false;
+      NSGlobalDomain.NSNavPanelExpandedStateForSaveMode = true;
       # Mos reverses the mouse wheel on top of this
       NSGlobalDomain."com.apple.swipescrolldirection" = true;
       finder = {
@@ -47,6 +50,10 @@
         orientation = "bottom";
       };
       CustomUserPreferences = {
+        NSGlobalDomain = {
+          NSNavPanelExpandedSizeForOpenMode = finderWindowSize;
+          NSNavPanelExpandedSizeForSaveMode = finderWindowSize;
+        };
         # 日本語IME (ことえり) の「Windows風のキー操作」
         "com.apple.inputmethod.Kotoeri".JIMPrefWindowsModeKey = true;
       };
@@ -100,6 +107,23 @@
   # Automatically apply nix-darwin config changes
   # nix-darwin runs only its predefined activation script names, so this must be postActivation
   system.activationScripts.postActivation.text = ''
+    # Finder stores the Recents window bounds alongside unrelated view settings.
+    sudo -u {{ .chezmoi.username }} osascript -l JavaScript <<'JXA'
+    const prefs = $.NSUserDefaults.alloc.initWithSuiteName("com.apple.finder")
+    const key = "SearchRecentsViewSettings"
+    const settings = $.NSMutableDictionary.dictionaryWithDictionary(prefs.dictionaryForKey(key))
+    const state = $.NSMutableDictionary.dictionaryWithDictionary(settings.objectForKey("WindowState"))
+    const current = state.objectForKey("WindowBounds").js
+    const origin = current ? $.NSRectFromString(current).origin : $.NSMakePoint(0, 0)
+    const size = $.NSSizeFromString("${finderWindowSize}")
+    const bounds = $.NSStringFromRect({origin, size})
+    if (bounds.js !== current) {
+      state.setObjectForKey(bounds, "WindowBounds")
+      settings.setObjectForKey(state, "WindowState")
+      prefs.setObjectForKey(settings, key)
+    }
+    JXA
+
     # Disable Spotlight indexing and its Cmd+Space / Cmd+Option+Space shortcuts (Raycast replaces it)
     mdutil -a -i off >/dev/null
     for key in 64 65; do
