@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent"
-{{ includeTemplate "agents/hook-bridge.ts" (dict "hooks" .agent_hooks) }}
+{{ includeTemplate "agents/hook-bridge.ts" (dict "hooks" .agent_hooks "windows" (eq .chezmoi.os "windows") "git_bash_path" .git_bash_path) }}
 // omp side: tool_call runs PreToolUse hooks (ask opens a confirm dialog), tool_result runs PostToolUse hooks (a systemMessage becomes a notification), and session_stop runs Stop hooks.
 
 const TAG = "hook-bridge"

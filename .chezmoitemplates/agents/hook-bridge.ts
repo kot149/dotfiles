@@ -34,7 +34,7 @@ const BUN =
     .find((candidate) => existsSync(candidate)) ?? "bun"
 
 const LAUNCHERS: Record<string, string[]> = {
-  bash: ["bash"],
+  bash: [{{ if get . "windows" }}{{ .git_bash_path | toJson }}{{ else }}"bash"{{ end }}],
   "uv-script": ["uv", "run", "--no-python-downloads", "--script"],
   // Without --prefer-offline, Bun's auto-install re-fetches stale npm manifests on every hook run.
   bun: [BUN, "run", "--prefer-offline"],
@@ -51,7 +51,7 @@ function resolveHooks(tag: string): Runnable[] {
       console.warn(`[${tag}] ${hook.file} not found in ${HOOK_DIRS.join(" or ")}; skipped`)
       return []
     }
-    return [{ ...hook, argv: [...launcher, file, ...hook.args] }]
+    return [{ ...hook, argv: [...launcher, file.replaceAll(path.sep, "/"), ...hook.args] }]
   })
 }
 
