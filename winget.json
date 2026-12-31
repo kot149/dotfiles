@@ -7,9 +7,6 @@
 			"Packages" : 
 			[
 				{
-					"PackageIdentifier" : "Upscayl.Upscayl"
-				},
-				{
 					"PackageIdentifier" : "DMM.GamePlayer"
 				},
 				{
@@ -43,9 +40,6 @@
 					"PackageIdentifier" : "Mozilla.Thunderbird.ja"
 				},
 				{
-					"PackageIdentifier" : "Microsoft.Office"
-				},
-				{
 					"PackageIdentifier" : "OpenSCAD.OpenSCAD.Nightly"
 				},
 				{
@@ -70,25 +64,16 @@
 					"PackageIdentifier" : "Tailscale.Tailscale"
 				},
 				{
-					"PackageIdentifier" : "TheDocumentFoundation.LibreOffice"
-				},
-				{
 					"PackageIdentifier" : "dotPDN.PaintDotNet"
 				},
 				{
 					"PackageIdentifier" : "GitHub.GitLFS"
 				},
 				{
-					"PackageIdentifier" : "BlenderFoundation.Blender"
-				},
-				{
 					"PackageIdentifier" : "Logitech.LogiTune"
 				},
 				{
 					"PackageIdentifier" : "Starship.Starship"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.OpenJDK.11"
 				},
 				{
 					"PackageIdentifier" : "RaspberryPiFoundation.RaspberryPiImager"
@@ -118,9 +103,6 @@
 					"PackageIdentifier" : "CubeSoft.CubePDF"
 				},
 				{
-					"PackageIdentifier" : "voidtools.Everything"
-				},
-				{
 					"PackageIdentifier" : "Elgato.StreamDeck"
 				},
 				{
@@ -142,13 +124,7 @@
 					"PackageIdentifier" : "Olivia.VIA"
 				},
 				{
-					"PackageIdentifier" : "PuTTY.PuTTY"
-				},
-				{
 					"PackageIdentifier" : "OpenJS.NodeJS.LTS"
-				},
-				{
-					"PackageIdentifier" : "Apple.iTunes"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.VisualStudio.2022.Community"
@@ -226,9 +202,6 @@
 					"PackageIdentifier" : "Microsoft.VCRedist.2015+.x64"
 				},
 				{
-					"PackageIdentifier" : "Termius.Termius"
-				},
-				{
 					"PackageIdentifier" : "Anysphere.Cursor"
 				},
 				{
@@ -289,9 +262,6 @@
 					"PackageIdentifier" : "ajeetdsouza.zoxide"
 				},
 				{
-					"PackageIdentifier" : "gmsh.gmsh"
-				},
-				{
 					"PackageIdentifier" : "jqlang.jq"
 				},
 				{
@@ -323,9 +293,6 @@
 				},
 				{
 					"PackageIdentifier" : "Microsoft.PowerToys"
-				},
-				{
-					"PackageIdentifier" : "Google.Antigravity"
 				},
 				{
 					"PackageIdentifier" : "File-New-Project.EarTrumpet"
