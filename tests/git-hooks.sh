@@ -41,6 +41,18 @@ expect_block() {
     fi
 }
 
+git config --file "$policy" guard.work.owner work-org
+git config --file "$policy" guard.work.directory \~/work
+git config --file "$policy" guard.work.blockedName Other
+git config --file "$policy" --add guard.work.blockedName Second
+git config --file "$policy" guard.work.blockedEmail first@example.test
+git config --file "$policy" --add guard.work.blockedEmail second@example.test
+git init -q "$HOME/work/project"
+git -C "$HOME/work/project" hook run pre-commit
+GIT_AUTHOR_NAME=Other expect_block GIT_AUTHOR_IDENT git -C "$HOME/work/project" hook run pre-commit
+GIT_AUTHOR_NAME=Second expect_block GIT_AUTHOR_IDENT git -C "$HOME/work/project" hook run pre-commit
+GIT_COMMITTER_EMAIL=SECOND@example.test expect_block GIT_COMMITTER_IDENT git -C "$HOME/work/project" hook run pre-commit
+
 remote="$HOME/Work Space/target.git"
 git init -q --bare -b main "$remote"
 git init -q "$HOME/Work Space/project"
@@ -90,6 +102,12 @@ from :1
 
 EOF
 git push -q origin main
+git init -q --bare "$HOME/work/target.git"
+git push -q "$HOME/work/target.git" main
+expect_block 'pre-push: blocked identity' git push "$HOME/work/target.git" bad:main
+git remote add work git@github.com-work:work-org/test.git
+GIT_AUTHOR_NAME=Second expect_block GIT_AUTHOR_IDENT git hook run pre-commit
+git remote remove work
 expect_block 'pre-push: blocked identity' git push origin bad:main
 expect_block 'pre-push: blocked identity' git push origin bad:topic
 

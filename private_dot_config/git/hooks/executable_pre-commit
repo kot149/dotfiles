@@ -23,7 +23,8 @@ if [ -e "$policy" ] && select_blocked_identity protected_repo; then
 		ident=$(printf '%s' "$ident" | tr '[:upper:]' '[:lower:]')
 		name=${ident%% <*}
 		email=${ident#*<}
-		if [ "$name" = "$blocked_name" ] || [ "${email%%>*}" = "$blocked_email" ]; then
+		if printf '%s\n' "$blocked_names" | grep -Fqx -- "$name" ||
+			printf '%s\n' "$blocked_emails" | grep -Fqx -- "${email%%>*}"; then
 			printf 'pre-commit: %s is not allowed in this repository.\n' "$key" >&2
 			exit 1
 		fi

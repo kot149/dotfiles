@@ -41,10 +41,16 @@ fi
 # Check raw identities, without mailmap substitution. Never hide a failed traversal.
 # shellcheck disable=SC2086
 records=$(git log --format='%h%n%an%n%ae%n%cn%n%ce' $revisions --) || exit 1
-printf '%s\n' "$records" | awk -v name="$blocked_name" -v email="$blocked_email" '
+printf '%s\n' "$records" | awk -v names="$blocked_names" -v emails="$blocked_emails" '
+BEGIN {
+	n = split(names, values, "\n")
+	for (i = 1; i <= n; i++) blocked_name[values[i]] = 1
+	n = split(emails, values, "\n")
+	for (i = 1; i <= n; i++) blocked_email[values[i]] = 1
+}
 NR % 5 == 1 { sha = $0; next }
-NR % 5 == 2 || NR % 5 == 4 { bad = tolower($0) == name }
-NR % 5 == 3 || NR % 5 == 0 { bad = tolower($0) == email }
+NR % 5 == 2 || NR % 5 == 4 { bad = (tolower($0) in blocked_name) }
+NR % 5 == 3 || NR % 5 == 0 { bad = (tolower($0) in blocked_email) }
 bad {
 	if (!blocked) print "pre-push: blocked identity in outgoing commits."
 	print sha, (NR % 5 == 2 || NR % 5 == 3 ? "author" : "committer")

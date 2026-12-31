@@ -6,24 +6,32 @@ if [ ! -e "$policy" ]; then
 fi
 
 setting() {
-	value=$(git config --file "$policy" --get "guard.$1") && [ -n "$value" ] || {
-		printf 'Missing or invalid guard.%s in %s\n' "$1" "$policy" >&2
+	value=$(git config --file "$policy" --get-all "$section.$1") && [ -n "$value" ] || {
+		printf 'Missing or invalid %s.%s in %s\n' "$section" "$1" "$policy" >&2
 		return 1
 	}
 	printf '%s' "$value" | tr '[:upper:]' '[:lower:]'
 }
 
-owner=$(setting owner) || exit 1
-
 select_blocked_identity() {
-	if "$@"; then
-		blocked_name=$(setting blockedName) || exit 1
-		blocked_email=$(setting blockedEmail) || exit 1
-	else
-		git config --file "$policy" --get-regexp '^guard\.outsideblocked(name|email)$' >/dev/null || return 1
-		blocked_name=$(setting outsideBlockedName) || exit 1
-		blocked_email=$(setting outsideBlockedEmail) || exit 1
-	fi
+	# Named workspaces take precedence over the default guard and its outside rules.
+	owners=$(git config --file "$policy" --name-only --get-regexp '^guard\..+\.owner$') || owners=''
+	while IFS= read -r key; do
+		[ -n "$key" ] || continue
+		section=${key%.owner}
+		load_workspace
+		if "$@"; then
+			blocked_names=$(setting blockedName) || exit 1
+			blocked_emails=$(setting blockedEmail) || exit 1
+			return 0
+		fi
+	done <<EOF
+$owners
+guard.owner
+EOF
+	git config --file "$policy" --get-regexp '^guard\.outsideblocked(name|email)$' >/dev/null || return 1
+	blocked_names=$(setting outsideBlockedName) || exit 1
+	blocked_emails=$(setting outsideBlockedEmail) || exit 1
 }
 
 normalize_path() {
@@ -42,21 +50,24 @@ normalize_path() {
 	fi
 }
 
-directories=$(git config --file "$policy" --path --get-all guard.directory) || exit 1
-roots=''
-while IFS= read -r directory; do
-	case "$directory" in
-		/*|[A-Za-z]:[\\/]*) ;;
-		*) echo 'guard.directory must be an absolute path or start with ~/' >&2; exit 1 ;;
-	esac
-	# A configured workspace may not have been created yet.
-	[ -d "$directory" ] || continue
-	root=$(normalize_path "$directory") || exit 1
-	roots="${roots:+$roots
+load_workspace() {
+	owner=$(setting owner) || exit 1
+	directories=$(git config --file "$policy" --path --get-all "$section.directory") || exit 1
+	roots=''
+	while IFS= read -r directory; do
+		case "$directory" in
+			/*|[A-Za-z]:[\\/]*) ;;
+			*) echo "$section.directory must be an absolute path or start with ~/" >&2; exit 1 ;;
+		esac
+		# A configured workspace may not have been created yet.
+		[ -d "$directory" ] || continue
+		root=$(normalize_path "$directory") || exit 1
+		roots="${roots:+$roots
 }$root"
-done <<EOF
+	done <<EOF
 $directories
 EOF
+}
 
 protected_url() {
 	[ -n "$1" ] || return 1
