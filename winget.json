@@ -118,9 +118,6 @@
 					"PackageIdentifier" : "CubeSoft.CubePDF"
 				},
 				{
-					"PackageIdentifier" : "QMK.QMKToolbox"
-				},
-				{
 					"PackageIdentifier" : "voidtools.Everything"
 				},
 				{
@@ -268,9 +265,6 @@
 					"PackageIdentifier" : "KiCad.KiCad"
 				},
 				{
-					"PackageIdentifier" : "ElementLabs.LMStudio"
-				},
-				{
 					"PackageIdentifier" : "Microsoft.Edit"
 				},
 				{
@@ -320,9 +314,6 @@
 				},
 				{
 					"PackageIdentifier" : "twpayne.chezmoi"
-				},
-				{
-					"PackageIdentifier" : "Ollama.Ollama"
 				},
 				{
 					"PackageIdentifier" : "mulaRahul.Keyviz"
