@@ -100,11 +100,18 @@ data 4
 test
 from :1
 
+commit refs/heads/second-email
+committer Allowed <SECOND@example.test> 1700000002 +0000
+data 4
+test
+from :1
+
 EOF
 git push -q origin main
 git init -q --bare "$HOME/work/target.git"
 git push -q "$HOME/work/target.git" main
 expect_block 'pre-push: blocked identity' git push "$HOME/work/target.git" bad:main
+expect_block 'pre-push: blocked identity' git push "$HOME/work/target.git" second-email:main
 git remote add work git@github.com-work:work-org/test.git
 GIT_AUTHOR_NAME=Second expect_block GIT_AUTHOR_IDENT git hook run pre-commit
 git config --file "$policy" guard.work.commitDirectoryOnly true

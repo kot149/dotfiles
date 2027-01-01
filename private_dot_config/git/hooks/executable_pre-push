@@ -41,11 +41,13 @@ fi
 # Check raw identities, without mailmap substitution. Never hide a failed traversal.
 # shellcheck disable=SC2086
 records=$(git log --format='%h%n%an%n%ae%n%cn%n%ce' $revisions --) || exit 1
-printf '%s\n' "$records" | awk -v names="$blocked_names" -v emails="$blocked_emails" '
+# macOS awk rejects literal newlines in -v assignments.
+export blocked_names blocked_emails
+printf '%s\n' "$records" | awk '
 BEGIN {
-	n = split(names, values, "\n")
+	n = split(ENVIRON["blocked_names"], values, "\n")
 	for (i = 1; i <= n; i++) blocked_name[values[i]] = 1
-	n = split(emails, values, "\n")
+	n = split(ENVIRON["blocked_emails"], values, "\n")
 	for (i = 1; i <= n; i++) blocked_email[values[i]] = 1
 }
 NR % 5 == 1 { sha = $0; next }
