@@ -107,6 +107,9 @@ git push -q "$HOME/work/target.git" main
 expect_block 'pre-push: blocked identity' git push "$HOME/work/target.git" bad:main
 git remote add work git@github.com-work:work-org/test.git
 GIT_AUTHOR_NAME=Second expect_block GIT_AUTHOR_IDENT git hook run pre-commit
+git config --file "$policy" guard.work.commitDirectoryOnly true
+GIT_AUTHOR_NAME=Second git hook run pre-commit
+GIT_AUTHOR_NAME=Second expect_block GIT_AUTHOR_IDENT git -C "$HOME/work/project" hook run pre-commit
 git remote remove work
 expect_block 'pre-push: blocked identity' git push origin bad:main
 expect_block 'pre-push: blocked identity' git push origin bad:topic

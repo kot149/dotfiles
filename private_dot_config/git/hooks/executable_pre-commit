@@ -6,6 +6,9 @@ repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 
 protected_repo() {
 	protected_url "$repo_root" && return 0
+	if [ "$(git config --file "$policy" --bool --default=false "$section.commitDirectoryOnly")" = true ]; then
+		return 1
+	fi
 	while IFS= read -r url; do
 		protected_url "$url" && return 0
 	done <<EOF
