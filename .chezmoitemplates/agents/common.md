@@ -19,6 +19,7 @@
 
 ## Git
 
+- In PR descriptions, omit checks that CI runs for the PR (including commands and results) unless the PR template or project rules require them.
 - Do not add co-authored-by lines to commit messages without the user's permission.
 - Before creating commits, check `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` in the actual commit directory against the intended account for the destination. Stop on mismatch or uncertainty. Preserve the original author when replaying someone else's work.
 - For temporary clones, carry over the source repository's effective `user.name`, `user.email`, `user.signingkey`, `commit.gpgsign`, and `gpg.format` using clone-local settings. Verify them again; path-based `includeIf` rules may no longer apply. Never disable hooks or signing to bypass a failure.

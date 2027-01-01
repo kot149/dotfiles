@@ -30,9 +30,6 @@ Use `gh` for GitHub operations.
    ## Summary
    - <change 1>
    - <change 2>
-
-   ## Test plan
-   - [ ] <step 1>
    EOF
    )"
    ```
@@ -45,7 +42,7 @@ Use `gh` for GitHub operations.
 Include:
 
 - Summary of changes in 1-3 bullets
-- Test plan or verification steps
+- Verification steps or results not covered by CI, if relevant. Include checks that CI runs only when the PR template or project rules require them. Omit empty verification sections unless required.
 - Breaking changes or migration notes, if any
 - Related issues, if provided or inferable
 
