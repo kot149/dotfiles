@@ -364,7 +364,6 @@ recent-windows {
         Alt+grave       { next-window scope="all" filter="app-id"; }
         Alt+Shift+grave { previous-window scope="all" filter="app-id"; }
 
-        Mod+Tab         { next-window scope="all"; }
         Mod+Shift+Tab   { previous-window scope="all"; }
         Mod+grave       { next-window scope="all" filter="app-id"; }
         Mod+Shift+grave { previous-window scope="all" filter="app-id"; }
@@ -387,6 +386,7 @@ binds {
     // Mod-Shift-/, which is usually the same as Mod-?,
     // shows a list of important hotkeys.
     Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Tab repeat=false { toggle-overview; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal: Ghostty" { spawn "ghostty" "--command=zsh"; }
