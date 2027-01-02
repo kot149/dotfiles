@@ -426,12 +426,13 @@ binds {
     Mod+Q repeat=false { close-window; }
     Alt+F4 repeat=false { close-window; }
 
+    Mod+Up    repeat=false { set-window-maximized-to-edges; }
+    Mod+Down  repeat=false { unset-window-maximized-to-edges; }
+    Mod+Left  repeat=false hotkey-overlay-title="Snap Window Left"  { spawn "~/.config/niri/snap.sh" "0%"; }
+    Mod+Right repeat=false hotkey-overlay-title="Snap Window Right" { spawn "~/.config/niri/snap.sh" "50%"; }
+
     // Window columns are an important "building block" in niri,
     // and many binds operate on columns rather than individual windows.
-    Mod+Left  { focus-column-left; }
-    Mod+Down  { focus-window-down; }
-    Mod+Up    { focus-window-up; }
-    Mod+Right { focus-column-right; }
     Mod+H     { focus-column-left; }
     Mod+J     { focus-window-down; }
     Mod+K     { focus-window-up; }
