@@ -16,7 +16,10 @@
     package = if isNixOS then pkgs.ghostty else config.lib.nixGL.wrap pkgs.ghostty;
   };
 
+  localAllowUnfree.packages = [ "vivaldi" ];
+
   home.packages = with pkgs; [
+    (vivaldi.override { proprietaryCodecs = true; })
     noctalia
     remmina
     glib # for gsettings to read the extension schemas
