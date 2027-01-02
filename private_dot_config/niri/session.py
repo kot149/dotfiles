@@ -186,6 +186,19 @@ def arrange(group, workspace):
         action("FocusWindow", id=active)
 
 
+def keep_used_workspaces():
+    spaces = query("Workspaces")
+    names = {s["name"].lower() for s in spaces if s["name"]}
+    number = 1
+    for space in sorted(spaces, key=lambda s: (s["output"] or "", s["idx"])):
+        if space["name"] or space["active_window_id"] is None:
+            continue
+        while f"ws-{number}" in names:
+            number += 1
+        action("SetWorkspaceName", workspace={"Id": space["id"]}, name=f"ws-{number}")
+        number += 1
+
+
 def restore(state):
     groups = reopen(state["windows"])
     active = []
@@ -217,12 +230,18 @@ def main():
     with socket.socket(socket.AF_UNIX) as events:
         events.connect(str(SOCKET))
         events.sendall(b'"EventStream"\n')
+        partial = b""
         deadline = None
         while True:
             timeout = None if deadline is None else max(0, deadline - time.monotonic())
             if select.select([events], [], [], timeout)[0]:
-                if not events.recv(65536):
+                chunk = events.recv(65536)
+                if not chunk:
                     return
+                # Pin before the checkpoint delay: the last window may move again immediately.
+                complete, _, partial = (partial + chunk).rpartition(b"\n")
+                if b'"WorkspacesChanged":' in complete or b'"WorkspaceActiveWindowChanged":' in complete:
+                    keep_used_workspaces()
                 if deadline is None:
                     deadline = time.monotonic() + 1
                 if time.monotonic() < deadline:

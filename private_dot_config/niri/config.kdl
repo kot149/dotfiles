@@ -491,6 +491,7 @@ binds {
 
     Mod+Ctrl+Shift+Left  repeat=false { move-window-to-workspace-up; }
     Mod+Ctrl+Shift+Right repeat=false { move-window-to-workspace-down; }
+    Mod+Ctrl+F4 repeat=false { spawn-sh "~/.config/niri/close-workspace.sh"; }
 
     // Move a column to a new workspace inserted right below or above the current one.
     Mod+Ctrl+Shift+Page_Down { move-column-to-new-workspace-below; }
