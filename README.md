@@ -37,6 +37,8 @@ These dotfiles are managed by [chezmoi](https://www.chezmoi.io) and [Nix Home Ma
 
 ### Linux / Mac
 
+On NixOS, skip the Nix installer and go straight to [Applying dotfiles](#applying-dotfiles). Keep system services and Nix daemon settings in your NixOS configuration.
+
 - Linux: curl, xz-utils
   ```sh
   apt update && apt install curl xz-utils -y
@@ -103,7 +105,7 @@ Besides rendering the managed files into `$HOME`, the first apply:
 - downloads the pinned third-party agent skills into `~/.claude/skills` and `~/.agents/skills` (every OS);
 - macOS / Linux: on Determinate Nix, writes `/etc/nix/nix.custom.conf` (`sudo`), then runs the Home Manager switch. The first switch builds the whole package set and takes minutes;
 - macOS: also runs the nix-darwin switch (prompts for the `sudo` password) and installs the tailscaled LaunchDaemon (`sudo`) when tailscaled is installed;
-- Linux: on Nix installs without `nix.custom.conf`, edits `/etc/nix/nix.conf` (`sudo`);
+- Linux except NixOS: runs System Manager and, on installs without `nix.custom.conf`, edits `/etc/nix/nix.conf` (`sudo`);
 - Windows: no Nix step; clones the PowerShell / AutoHotkey libraries.
 
 To preview first, clone without applying and check the diff:

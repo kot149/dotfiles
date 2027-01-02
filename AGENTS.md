@@ -1,6 +1,6 @@
 ## Repository purpose
 
-These are personal dotfiles managed by **chezmoi** (source of truth for files in `$HOME`) and **Nix Home Manager** (declarative package set). On macOS, **nix-darwin** is also used for system-level settings (source: `private_dot_config/nix-darwin/`, applied by `.chezmoiscripts/run_onchange_after_nix-darwin.sh.tmpl`). On Linux, **System Manager** (numtide/system-manager) does the same for systemd units and `/etc` files (source: `private_dot_config/system-manager/`, applied by `.chezmoiscripts/run_onchange_after_system-manager.sh.tmpl`). The repo targets macOS, Linux (including WSL), and Windows from a single source tree.
+These are personal dotfiles managed by **chezmoi** (source of truth for files in `$HOME`) and **Nix Home Manager** (declarative package set). On macOS, **nix-darwin** is also used for system-level settings (source: `private_dot_config/nix-darwin/`, applied by `.chezmoiscripts/run_onchange_after_nix-darwin.sh.tmpl`). On Linux except NixOS, **System Manager** (numtide/system-manager) does the same for systemd units and `/etc` files (source: `private_dot_config/system-manager/`, applied by `.chezmoiscripts/run_onchange_after_system-manager.sh.tmpl`). NixOS owns its system services and daemon configuration. The repo targets macOS, Linux (including WSL), and Windows from a single source tree.
 
 ## How files map to `$HOME`
 
@@ -51,7 +51,7 @@ nh darwin switch ~/.config/nix-darwin -H "$(hostname -s)"
 ```
 
 ```sh
-# System Manager on Linux (after applying ~/.config/system-manager/<file>; runs sudo, may prompt the user)
+# System Manager on Linux except NixOS (after applying ~/.config/system-manager/<file>; runs sudo, may prompt the user)
 nix run --inputs-from ~/.config/system-manager system-manager -- switch --flake ~/.config/system-manager --sudo
 ```
 

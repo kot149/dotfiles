@@ -70,7 +70,9 @@ def source_targets() -> set[str] | None:
     sources = [
         f
         for f in files
-        if not f.split("/")[0].startswith(".") and f.split("/")[0] not in REPO_ONLY and (ROOT / f).exists()
+        if (not f.startswith(".") or f.startswith(".chezmoiscripts/"))
+        and f.split("/")[0] not in REPO_ONLY
+        and (ROOT / f).exists()
     ]
     dest = target_path()
     if dest is None:

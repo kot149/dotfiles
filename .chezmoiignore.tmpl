@@ -32,6 +32,13 @@ Library/**
 .agents/skills/keychain-credentials/**
 {{- end }}
 
+# NixOS manages the Nix daemon and system services declaratively.
+{{- if and (eq .chezmoi.os "linux") (eq (dig "osRelease" "id" "" .chezmoi) "nixos") }}
+.chezmoiscripts/nix-custom-conf.sh
+.chezmoiscripts/nix-linux.sh
+.chezmoiscripts/system-manager.sh
+{{- end }}
+
 # Linux
 {{- if ne .chezmoi.os "linux" }}
 .config/system-manager
