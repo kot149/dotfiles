@@ -37,7 +37,7 @@ These dotfiles are managed by [chezmoi](https://www.chezmoi.io) and [Nix Home Ma
 
 ### Linux / Mac
 
-On NixOS, skip the Nix installer and go straight to [Applying dotfiles](#applying-dotfiles). Keep system services and Nix daemon settings in your NixOS configuration.
+On NixOS, skip the Nix installer and go straight to [Applying dotfiles](#applying-dotfiles). To share desktop settings and Tailscale SSH, see [NixOS](#nixos).
 
 - Linux: curl, xz-utils
   ```sh
@@ -116,6 +116,14 @@ chezmoi diff
 ```
 
 Then run `chezmoi apply -v`.
+
+### NixOS
+
+For a flake in `/etc/nixos` keyed by the hostname, opt in after the first apply:
+
+1. Review `~/.config/nixos/chezmoi.nix`. It enables Tailscale SSH, configures the desktop and sets zsh for the current user.
+2. Run `sudo install -m 0644 ~/.config/nixos/chezmoi.nix /etc/nixos/chezmoi.nix`. Add `./chezmoi.nix` to `imports` in `configuration.nix` and remove overlapping settings. Keep the hostname, hardware, storage and boot configuration local.
+3. Run `chezmoi apply`. When the shared module changes, chezmoi installs it and runs `sudo nixos-rebuild switch` for the current host. On a new device, sign in with `sudo tailscale up --ssh`.
 
 ## Maintenance
 

@@ -1,0 +1,38 @@
+{ pkgs, ... }:
+{
+  services.tailscale = {
+    enable = true;
+    extraSetFlags = [ "--ssh" ];
+  };
+
+  i18n.defaultLocale = "ja_JP.UTF-8";
+  fonts.packages = [ pkgs.noto-fonts-cjk-sans ];
+  i18n.inputMethod = {
+    enable = true;
+    type = "fcitx5";
+    fcitx5.addons = [ pkgs.fcitx5-mozc ];
+  };
+
+  programs.niri.enable = true;
+  services.displayManager.gdm.enable = true;
+  services.pipewire = {
+    enable = true;
+    pulse.enable = true;
+    alsa.enable = true;
+  };
+  security.rtkit.enable = true;
+  security.pam.services.swaylock = { };
+  programs.firefox.enable = true;
+  environment.systemPackages = with pkgs; [
+    alacritty
+    fuzzel
+    waybar
+    swaylock
+    xwayland-satellite
+    nautilus
+    git
+  ];
+
+  programs.zsh.enable = true;
+  users.users."{{ .chezmoi.username }}".shell = pkgs.zsh;
+}

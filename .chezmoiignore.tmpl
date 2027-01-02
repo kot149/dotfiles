@@ -37,6 +37,12 @@ Library/**
 .chezmoiscripts/nix-custom-conf.sh
 .chezmoiscripts/nix-linux.sh
 .chezmoiscripts/system-manager.sh
+{{- if not (stat "/etc/nixos/chezmoi.nix") }}
+.chezmoiscripts/nixos.sh
+{{- end }}
+{{- else }}
+.config/nixos
+.chezmoiscripts/nixos.sh
 {{- end }}
 
 # Linux

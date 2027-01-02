@@ -54,6 +54,7 @@ NIX_FILES = [
 NIX_TEMPLATES = [
     "private_dot_config/home-manager/*.nix.tmpl",
     "private_dot_config/nix-darwin/*.nix.tmpl",
+    "private_dot_config/nixos/*.nix.tmpl",
 ]
 
 JS_FILES = [

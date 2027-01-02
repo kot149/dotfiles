@@ -1,0 +1,17 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+{{- $src := printf "%s/" .chezmoi.sourceDir }}
+{{- range sortAlpha (glob (joinPath .chezmoi.sourceDir "private_dot_config/nixos/**")) }}
+{{- $name := base . }}
+{{- if not (or (stat .).isDir (hasPrefix "." $name) (hasSuffix "~" $name) (hasSuffix ".swp" $name)) }}
+# {{ trimPrefix $src . }} hash: {{ include . | sha256sum }}
+{{- end }}
+{{- end }}
+# data: username={{ .chezmoi.username }} hostname={{ .chezmoi.hostname }}
+
+echo "Applying NixOS configuration..."
+sudo install -C -m 0644 "$HOME/.config/nixos/chezmoi.nix" /etc/nixos/chezmoi.nix
+sudo nixos-rebuild switch --flake "/etc/nixos#{{ .chezmoi.hostname }}"
+{{- end -}}

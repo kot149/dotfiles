@@ -32,6 +32,7 @@ HASH_GLOBS = [
         'glob (joinPath .chezmoi.sourceDir "private_dot_config/home-manager/**")',
     ),
     ("run_onchange_after_nix-darwin.sh.tmpl", 'glob (joinPath .chezmoi.sourceDir "private_dot_config/nix-darwin/**")'),
+    ("run_onchange_after_nixos.sh.tmpl", 'glob (joinPath .chezmoi.sourceDir "private_dot_config/nixos/**")'),
     (
         "run_onchange_after_system-manager.sh.tmpl",
         'glob (joinPath .chezmoi.sourceDir "private_dot_config/system-manager/**")',
