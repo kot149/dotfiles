@@ -10,6 +10,7 @@ set -euo pipefail
 {{- end }}
 {{- end }}
 {{- $wsl := and (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease)) }}
+# nixos={{ and (eq .chezmoi.os "linux") (eq (dig "osRelease" "id" "" .chezmoi) "nixos") }}
 # data: username={{ .chezmoi.username }} homeDir={{ .chezmoi.homeDir }} arch={{ .chezmoi.arch }} wsl={{ $wsl }} linuxGui={{ if hasKey . "linuxGui" }}{{ .linuxGui }}{{ else }}unset{{ end }} nix_substituters={{ toJson .nix_substituters | sha256sum }}
 {{- $localPath := printf "%s/.config/home-manager/local.nix" .chezmoi.homeDir -}}
 {{- $localStat := stat $localPath -}}

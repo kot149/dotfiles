@@ -74,6 +74,7 @@
           llmAgents = llm-agents.packages.${system};
           nixTerraform = nixpkgs-terraform.packages.${system}."terraform-1.14";
           {{- if eq .chezmoi.os "linux" }}
+          isNixOS = {{ eq (dig "osRelease" "id" "" .chezmoi) "nixos" }};
           nixglPackages = nixgl.packages.${system};
           {{- end }}
           {{- if $wsl }}

@@ -1,11 +1,11 @@
-{ pkgs, config, nixglPackages, ... }:
+{ pkgs, config, lib, isNixOS, nixglPackages, ... }:
 
 {
   xdg.enable = true;
   xdg.mime.enable = true;
 
   # Non-NixOS: Nix-built Ghostty needs nixGL to use the host GPU drivers. On NixOS, disable targets.genericLinux or omit nixglPackages / nixGL.packages.
-  targets.genericLinux = {
+  targets.genericLinux = lib.mkIf (!isNixOS) {
     enable = true;
     nixGL.packages = nixglPackages;
     # Proprietary NVIDIA: set defaultWrapper = "nvidia"; and build with --impure.
@@ -13,7 +13,7 @@
 
   programs.ghostty = {
     enable = true;
-    package = config.lib.nixGL.wrap pkgs.ghostty;
+    package = if isNixOS then pkgs.ghostty else config.lib.nixGL.wrap pkgs.ghostty;
   };
 
   home.packages = with pkgs; [
@@ -49,6 +49,10 @@
       };
     };
   };
+
+  # Leave the cache writable and let XDG autostart launch Fcitx only once.
+  xdg.configFile."fcitx5".recursive = lib.mkIf isNixOS true;
+  systemd.user.services.fcitx5-daemon.Install.WantedBy = lib.mkIf isNixOS (lib.mkForce [ ]);
 
   # GNOME starts its own ibus-daemon while fcitx5 is down, and ibus then owns
   # org.freedesktop.IBus, which starves fcitx5's IBus frontend and breaks mozc.
