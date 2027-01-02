@@ -21,7 +21,26 @@
       "zoom.in": [],
       "zoom.out": []
     },
-    "linux": {},
+    "linux": {
+      "tab.nextAllTypes": [
+        "Mod+Shift+BracketRight",
+        "Mod+PageDown"
+      ],
+      "tab.previousAllTypes": [
+        "Mod+Shift+BracketLeft",
+        "Mod+PageUp"
+      ],
+      "tab.nextTerminal": [],
+      "tab.previousTerminal": [],
+      "terminal.splitRight": [
+        "Mod+Slash"
+      ],
+      "terminal.splitDown": [
+        "Mod+Minus"
+      ],
+      "zoom.in": [],
+      "zoom.out": []
+    },
     "win32": {
       "tab.nextAllTypes": [
         "Mod+Shift+BracketRight",
