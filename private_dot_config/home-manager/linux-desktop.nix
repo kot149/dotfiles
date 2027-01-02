@@ -16,6 +16,20 @@
     package = if isNixOS then pkgs.ghostty else config.lib.nixGL.wrap pkgs.ghostty;
   };
 
+  systemd.user.services.niri-session-restore = {
+    Unit = {
+      Description = "Save and restore Niri windows and workspaces";
+      PartOf = [ "niri.service" ];
+      After = [ "niri.service" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.python3}/bin/python3 %h/.config/niri/session.py";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+    Install.WantedBy = [ "niri.service" ];
+  };
+
   localAllowUnfree.packages = [ "vivaldi" ];
 
   home.packages = with pkgs; [
