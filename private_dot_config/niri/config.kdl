@@ -407,14 +407,8 @@ binds {
     // Some laptops have a key for toggling the touchpad.
     XF86TouchpadToggle repeat=false { toggle-touchpad; }
 
-    // Open/close the Overview: a zoomed-out view of workspaces and windows.
-    // You can also move the mouse into the top-left hot corner,
-    // or do a four-finger swipe up on a touchpad.
-    //
-    // This is a release bind.
-    // Press and release Mod by itself to trigger it.
     Mod {
-        release { toggle-overview; }
+        release { spawn "fuzzel"; }
     }
 
     // You can also bind both press and release actions like so.
