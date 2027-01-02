@@ -17,6 +17,7 @@
   };
 
   home.packages = with pkgs; [
+    noctalia
     remmina
     glib # for gsettings to read the extension schemas
   ];
