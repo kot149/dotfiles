@@ -1,4 +1,4 @@
-{ pkgs, config, lib, isNixOS, nixglPackages, ... }:
+{ pkgs, config, lib, isNixOS, nixglPackages, llmAgents, ... }:
 
 {
   xdg.enable = true;
@@ -34,6 +34,7 @@
 
   home.packages = with pkgs; [
     (vivaldi.override { proprietaryCodecs = true; })
+    llmAgents.orca
     noctalia
     remmina
     wdisplays
