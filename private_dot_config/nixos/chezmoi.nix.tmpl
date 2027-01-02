@@ -13,7 +13,18 @@
     fcitx5.addons = [ pkgs.fcitx5-mozc ];
   };
 
-  programs.niri.enable = true;
+  hardware.bluetooth.enable = true;
+  programs.niri = {
+    enable = true;
+    # Alt+Tab includes the active workspace on each monitor.
+    package = pkgs.niri.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace src/ui/mru.rs \
+          --replace-fail 'on_current_output && mon.active_workspace_idx() == ws_idx' \
+                         'mon.active_workspace_idx() == ws_idx'
+      '';
+    });
+  };
   services.displayManager.gdm.enable = true;
   services.pipewire = {
     enable = true;
