@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+window_id=$(osascript -l JavaScript <<'JXA'
+ObjC.import('AppKit')
+ObjC.import('CoreGraphics')
+const pid = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
+const options = $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements
+const list = $.CGWindowListCopyWindowInfo(options, $.kCGNullWindowID)
+const windows = ObjC.deepUnwrap(ObjC.castRefToObject(list))
+const win = windows.find(w => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0 && w.kCGWindowAlpha > 0)
+if (!win) throw new Error('No active window')
+win.kCGWindowNumber
+JXA
+)
+
+case "$1" in
+  clipboard) exec screencapture -o -c -l "$window_id" ;;
+  file)
+    dir="$HOME/Pictures/Screenshots"
+    mkdir -p "$dir"
+    exec screencapture -o -l "$window_id" "$dir/Screenshot from $(date '+%Y-%m-%d %H-%M-%S').png"
+    ;;
+esac

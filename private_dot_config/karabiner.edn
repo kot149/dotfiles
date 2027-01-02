@@ -675,6 +675,24 @@
                          {:iokit_power_management_sleep_system
                           {:delay_milliseconds 750}}}]
                    :type "basic"}]
+                 [{:description "PrintScreen -> Copy active window"
+                   :from {:key_code "print_screen"
+                          :modifiers {:optional ["caps_lock"]}}
+                   :to [{:shell_command "\"$HOME/.local/bin/screenshot-window\" clipboard"}]
+                   :type "basic"}]
+                 [{:description "Shift+PrintScreen -> Save active window"
+                   :from {:key_code "print_screen"
+                          :modifiers {:mandatory ["shift"]
+                                      :optional ["caps_lock"]}}
+                   :to [{:shell_command "\"$HOME/.local/bin/screenshot-window\" file"}]
+                   :type "basic"}]
+                 [{:description "Alt+PrintScreen -> Screenshot selection to clipboard"
+                   :from {:key_code "print_screen"
+                          :modifiers {:mandatory ["option"]
+                                      :optional ["caps_lock"]}}
+                   :to [{:key_code "4"
+                         :modifiers ["command" "shift" "control"]}]
+                   :type "basic"}]
                  [{:description "Win+Shift+S -> Screenshot selection to clipboard"
                    :from {:key_code "s"
                           :modifiers {:mandatory ["control" "shift"]}}

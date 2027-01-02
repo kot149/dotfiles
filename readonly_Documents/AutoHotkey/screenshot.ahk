@@ -4,14 +4,28 @@
 #Include *i lib\ImagePut\ImagePut.ahk
 
 PrintScreen::Send "!{PrintScreen}"
+$!PrintScreen::Send "#+s"
 
 +F11::
 +PrintScreen::{
 	ScreenshotDir := "E:\Pictures\Screenshots"
 
-	ScreenShot := ImagePutBuffer("A")
+	hwnd := WinExist("A")
+	if !hwnd
+		return
+	SplitPath(WinGetProcessName(hwnd), &AppName)
 
-	SplitPath(WinGetProcessName("A"), &AppName)
+	; DWMWA_EXTENDED_FRAME_BOUNDS includes the title bar but not the invisible resize border.
+	rect := Buffer(16)
+	if DllCall("dwmapi\DwmGetWindowAttribute", "Ptr", hwnd, "UInt", 9, "Ptr", rect, "UInt", rect.Size) = 0 {
+		left := NumGet(rect, 0, "Int")
+		top := NumGet(rect, 4, "Int")
+		width := NumGet(rect, 8, "Int") - left
+		height := NumGet(rect, 12, "Int") - top
+	} else {
+		WinGetPos(&left, &top, &width, &height, hwnd)
+	}
+	ScreenShot := ImagePutBuffer([left, top, width, height])
 
 	; Create Output Dir
 	OutputDir := ScreenshotDir "\" AppName
@@ -35,8 +49,6 @@ PrintScreen::Send "!{PrintScreen}"
 	; TrayTip(OutputFilePath, "Screenshot has been saved.", 4 | 32)
 
 	; Show Dialog
-	width := ImageWidth(ScreenShot)
-	height := ImageHeight(ScreenShot)
 	w := A_ScreenWidth / 5
 	h := A_ScreenHeight / 4
 	ratio := Min(w / width, h / height)

@@ -675,10 +675,11 @@ binds {
     //     release { switch-layout "next"; }
     // }
 
-    Print { screenshot; }
+    Print { screenshot-window write-to-disk=false; }
+    Shift+Print { screenshot-window; }
+    Alt+Print { screenshot; }
     Mod+Shift+S { screenshot; }
     Ctrl+Print { screenshot-screen; }
-    Alt+Print { screenshot-window; }
 
     // When starting a window screencast, you can pick a special
     // "niri Dynamic Cast Target" stream. Then, use the following binds
