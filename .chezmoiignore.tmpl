@@ -45,9 +45,11 @@ Library/**
 .chezmoiscripts/nixos.sh
 {{- end }}
 
-# Linux
+# Local-only
 .config/niri/outputs.kdl
 .local/state/niri/**
+
+# Linux
 {{- if ne .chezmoi.os "linux" }}
 .config/niri
 .config/system-manager

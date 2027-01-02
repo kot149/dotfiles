@@ -121,10 +121,14 @@ def check_ignore() -> None:
         return
     parents = {p.as_posix() for t in targets for p in PurePosixPath(t).parents}
     stale = 0
+    local_only = False
     lines = (ROOT / ".chezmoiignore.tmpl").read_text(encoding="utf-8").splitlines()
     for lineno, raw in enumerate(lines, 1):
         line = raw.strip()
-        if not line or line.startswith(("#", "{{")):
+        if not line or line.startswith("#"):
+            local_only = line == "# Local-only"
+            continue
+        if local_only or line.startswith("{{"):
             continue
         entry = line.removeprefix("./").rstrip("/")
         if "*" in entry or "?" in entry:
@@ -136,7 +140,7 @@ def check_ignore() -> None:
         stale += 1
         report("FAIL", "ignore", f"{entry} (.chezmoiignore.tmpl:{lineno}) has no source file")
     if not stale:
-        report("OK", "ignore", f"every entry has a source ({len(targets)} targets)")
+        report("OK", "ignore", f"every non-local entry has a source ({len(targets)} targets)")
 
 
 def check_hash() -> None:
