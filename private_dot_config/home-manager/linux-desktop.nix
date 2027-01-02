@@ -30,9 +30,13 @@
     Install.WantedBy = [ "niri.service" ];
   };
 
-  localAllowUnfree.packages = [ "vivaldi" ];
+  localAllowUnfree.packages = [
+    "google-chrome"
+    "vivaldi"
+  ];
 
   home.packages = with pkgs; [
+    google-chrome
     (vivaldi.override { proprietaryCodecs = true; })
     llmAgents.orca
     noctalia
