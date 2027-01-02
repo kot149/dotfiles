@@ -110,6 +110,8 @@ input {
     position x=1280 y=0
 }
 
+include optional=true "outputs.kdl"
+
 // Settings that influence how windows are positioned and sized.
 // Find more information on the wiki:
 // https://niri-wm.github.io/niri/Configuration:-Layout

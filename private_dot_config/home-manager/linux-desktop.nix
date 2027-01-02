@@ -22,6 +22,7 @@
     (vivaldi.override { proprietaryCodecs = true; })
     noctalia
     remmina
+    wdisplays
     glib # for gsettings to read the extension schemas
   ];
 
