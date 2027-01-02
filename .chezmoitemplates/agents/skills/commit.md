@@ -59,6 +59,7 @@ Never call the tool by name inline in the steps below; just do whatever user cho
 6. Keep the subject line under 72 characters
 7. Write in imperative mood ("Add feature" not "Added feature")
 8. If the request carries additional context, treat it as a hint for the commit message
+9. Omit the app or repository name unless it distinguishes the target of the change, such as one app in a monorepo.
 
 ## Output
 
