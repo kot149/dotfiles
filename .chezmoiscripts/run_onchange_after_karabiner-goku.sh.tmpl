@@ -1,7 +1,7 @@
 {{- if eq .chezmoi.os "darwin" -}}
 {{- $device := merge (deepCopy .karabiner.initial_device) (dict "identifiers" .karabiner.wheel.identifiers) -}}
 {{- $profile := merge (deepCopy .karabiner.initial_profile) (dict "devices" (list $device)) -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # karabiner.edn hash: {{ include "private_dot_config/karabiner.edn" | sha256sum }}

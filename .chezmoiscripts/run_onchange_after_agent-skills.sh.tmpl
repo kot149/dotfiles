@@ -1,5 +1,5 @@
 {{- if ne .chezmoi.os "windows" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 {{ includeTemplate "scripts/agent-skills-hashes.tmpl" . }}
 

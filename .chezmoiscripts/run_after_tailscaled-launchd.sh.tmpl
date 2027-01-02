@@ -1,5 +1,5 @@
 {{- if eq .chezmoi.os "darwin" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # Self-healing tailscaled LaunchDaemon: runs on every `chezmoi apply`. Fast, sudo-free no-op when the daemon is already healthy; otherwise falls through to scripts/macos-launchd/tailscaled.sh, which rebuilds the plist, (re)bootstraps the job and applies the prefs. This covers the cases the previous run_onchange version missed: a job that was never (re)loaded (e.g. macOS upgrades move the plist back after launchd's boot scan) and a loaded job whose daemon fails to stay up.

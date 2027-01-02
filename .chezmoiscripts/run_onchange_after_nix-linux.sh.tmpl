@@ -1,5 +1,5 @@
 {{- if eq .chezmoi.os "linux" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # Legacy installs only: Determinate Nix includes nix.custom.conf, which run_onchange_before_nix-custom-conf.sh manages instead.
